@@ -81,10 +81,16 @@ let messages = [];
 let aiMode = 'demo';
 let serverHasKey = false;
 let currentExpression = 'idle';
-let activeDockMenu = null; // null | 'feed' | 'play'
+let activeDockMenu = null;
 let isBusy = false;
 let resetExprTimer = null;
 let toastTimer = null;
+
+// 놀이방 이동 상태
+let petX = 48; // 18% ~ 78%
+let ballX = 72;
+let walkStopTimer = null;
+let roamInterval = null;
 
 function getClientApiKey() { return localStorage.getItem(LOCAL_AI_KEY) || ''; }
 function getSelectedModel() { return localStorage.getItem(LOCAL_MODEL_KEY) || 'gemini-3.5-flash-lite'; }
@@ -97,6 +103,66 @@ function showToast(msg) {
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+}
+
+// ==================== 놀이방 자유 이동 & 공놀이 인터랙션 ====================
+function movePetTo(targetPercent, showWalk = true) {
+  const clamped = Math.max(18, Math.min(76, targetPercent));
+  const mover = document.getElementById('pet-mover');
+  if (!mover) return;
+
+  const dist = Math.abs(clamped - petX);
+  petX = clamped;
+  mover.style.left = petX + '%';
+
+  if (showWalk && dist > 3) {
+    mover.classList.add('walking');
+    clearTimeout(walkStopTimer);
+    walkStopTimer = setTimeout(() => mover.classList.remove('walking'), 1050);
+  }
+}
+
+function startPlaygroundRoaming() {
+  clearInterval(roamInterval);
+  roamInterval = setInterval(() => {
+    if (!currentPet || isBusy || currentExpression !== 'idle') return;
+    // 55% 확률로 놀이방 안을 천천히 돌아다님
+    if (Math.random() < 0.55) {
+      const nextX = 20 + Math.random() * 54;
+      movePetTo(nextX, true);
+    }
+  }, 5200);
+}
+
+function spawnTapRipple(clientX, clientY) {
+  const stage = document.getElementById('pet-stage');
+  const layer = document.getElementById('tap-ripple-layer');
+  if (!stage || !layer) return;
+  const rect = stage.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'tap-ripple';
+  el.style.left = (clientX - rect.left) + 'px';
+  el.style.top = Math.max(rect.height * 0.62, clientY - rect.top) + 'px';
+  layer.appendChild(el);
+  setTimeout(() => el.remove(), 650);
+}
+
+function kickToyBall() {
+  const ball = document.getElementById('toy-ball');
+  if (!ball || !currentPet) return;
+  const nextBallX = ballX > 50 ? 24 + Math.random() * 20 : 58 + Math.random() * 18;
+  ballX = Math.round(nextBallX);
+  ball.style.left = ballX + '%';
+  ball.classList.remove('bouncing');
+  void ball.offsetWidth;
+  ball.classList.add('bouncing');
+
+  // 펫이 공을 향해 신나게 달려감
+  const chaseX = Math.max(20, Math.min(74, ballX + (ballX > petX ? -7 : 7)));
+  movePetTo(chaseX, true);
+  spawnParticles('⚽', 3);
+  setPetExpression('excited', 1800);
+  setSpeechBubble('와아 공이다! 잡으러 간다!! ⚽');
 }
 
 // ==================== Supabase REST 헬퍼 ====================
@@ -210,7 +276,6 @@ async function callPetAI(userMessage, actionType = 'chat', actionDetail = '') {
 function renderPetSVG(appearanceId, expr = 'idle') {
   const a = APPEARANCES.find(x => x.id === appearanceId) || APPEARANCES[0];
 
-  // 눈
   let eyes = `
     <g class="eye-blink">
       <circle cx="44" cy="58" r="5" fill="#1e293b"/>
@@ -272,7 +337,6 @@ function renderPetSVG(appearanceId, expr = 'idle') {
       <path d="M82 52 L72 54" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>`;
   }
 
-  // 입
   let mouth = `<path d="M55 67 Q60 72 65 67" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" fill="none"/>`;
   if (expr === 'eating' || expr === 'surprised') {
     mouth = `<ellipse cx="60" cy="70" rx="5.5" ry="6" fill="#fb7185" stroke="#1e293b" stroke-width="2.4"/>`;
@@ -290,11 +354,9 @@ function renderPetSVG(appearanceId, expr = 'idle') {
     mouth = `<ellipse cx="60" cy="70" rx="3.4" ry="3.8" fill="none" stroke="#1e293b" stroke-width="2.4"/>`;
   }
 
-  // 볼터치 강도
   const cheekOpacity = (expr === 'shy' || expr === 'love') ? '0.9' : (expr === 'angry' ? '0.75' : '0.52');
-
-  // 귀 (슬플 때는 살짝 처짐!)
   const earDroop = expr === 'sad' ? 14 : 0;
+
   let ears = `
     <ellipse cx="34" cy="${30 + earDroop * 0.4}" rx="10" ry="15" transform="rotate(${-18 - earDroop * 1.4} 34 ${30 + earDroop * 0.4})" fill="${a.ear}" stroke="#334155" stroke-width="3"/>
     <ellipse cx="86" cy="${30 + earDroop * 0.4}" rx="10" ry="15" transform="rotate(${18 + earDroop * 1.4} 86 ${30 + earDroop * 0.4})" fill="${a.ear}" stroke="#334155" stroke-width="3"/>`;
@@ -306,7 +368,6 @@ function renderPetSVG(appearanceId, expr = 'idle') {
     ears = `<circle cx="60" cy="${22 + earDroop * 0.3}" r="8" fill="${a.ear}" stroke="#334155" stroke-width="3"/>`;
   }
 
-  // 팔 동작 (기쁘거나 신나면 만세! 슬프면 축 처짐!)
   const armUp = (expr === 'excited' || expr === 'happy' || expr === 'surprised' || expr === 'playing');
   const arms = armUp
     ? `<ellipse cx="22" cy="60" rx="6" ry="4.5" transform="rotate(35 22 60)" fill="${a.body}" stroke="#334155" stroke-width="2.5"/>
@@ -338,7 +399,6 @@ function setPetExpression(expr, durationMs = 0) {
   sprite.innerHTML = renderPetSVG(currentPet.appearance, expr);
   sprite.className = `pet-sprite pet-${expr}`;
 
-  // 상단 감정 배지도 즉시 반영
   const moodPill = document.getElementById('mood-pill');
   if (EMOTION_META[expr] && expr !== 'idle') {
     moodPill.textContent = EMOTION_META[expr].label;
@@ -365,31 +425,34 @@ function playEmotionReaction(emotion) {
 
 function spawnParticles(emoji, count = 4) {
   const layer = document.getElementById('particle-layer');
+  if (!layer) return;
   for (let i = 0; i < count; i++) {
     const el = document.createElement('span');
     el.textContent = emoji;
     el.className = 'particle-anim';
-    el.style.left = (28 + Math.random() * 44) + '%';
-    el.style.top = (38 + Math.random() * 24) + '%';
+    el.style.left = (24 + Math.random() * 52) + '%';
+    el.style.top = (36 + Math.random() * 24) + '%';
     el.style.animationDelay = (i * 95) + 'ms';
     layer.appendChild(el);
-    setTimeout(() => el.remove(), 1450);
+    setTimeout(() => el.remove(), 1400);
   }
 }
 
 function spawnFoodFly(emoji) {
   const layer = document.getElementById('particle-layer');
+  if (!layer) return;
   const el = document.createElement('span');
   el.textContent = emoji;
   el.className = 'food-anim';
   el.style.left = '52%';
-  el.style.top = '52%';
+  el.style.top = '50%';
   layer.appendChild(el);
   setTimeout(() => el.remove(), 950);
 }
 
 // ==================== UI 렌더링 ====================
 function renderSetupView() {
+  clearInterval(roamInterval);
   document.getElementById('setup-view').classList.remove('hidden');
   document.getElementById('game-view').classList.add('hidden');
 
@@ -461,6 +524,9 @@ function updateStatsUI() {
   document.getElementById('stat-hunger-val').textContent = currentPet.hunger;
   document.getElementById('stat-happy-val').textContent = currentPet.happy;
   document.getElementById('stat-energy-val').textContent = currentPet.energy;
+  document.getElementById('m-hunger').textContent = currentPet.hunger;
+  document.getElementById('m-happy').textContent = currentPet.happy;
+  document.getElementById('m-energy').textContent = currentPet.energy;
   if (currentExpression === 'idle') updateBaseMoodPill();
 }
 
@@ -478,6 +544,7 @@ function renderGameView() {
   updateStatsUI();
   setPetExpression(currentExpression, 0);
   renderChatLog(true);
+  startPlaygroundRoaming();
 }
 
 function setSpeechBubble(text) {
@@ -512,7 +579,7 @@ function renderChatLog(scrollToBottom = false) {
 
   if (scrollToBottom) {
     requestAnimationFrame(() => {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+      log.scrollTop = log.scrollHeight;
     });
   }
 }
@@ -527,7 +594,7 @@ async function appendAndSyncMessage(sender, content) {
   }
 }
 
-// ==================== 우측 세로 액션 도크 팝아웃 ====================
+// ==================== 우측 세로 액션 도크 ====================
 function closeAllDockMenus() {
   activeDockMenu = null;
   document.getElementById('subtray-feed').classList.add('hidden');
@@ -553,7 +620,7 @@ function toggleDockMenu(type) {
   tray.classList.remove('hidden');
   tray.innerHTML = list.map(item => `
     <button type="button" data-id="${item.id}" class="sub-action-btn">
-      <span style="font-size:1.15rem">${item.icon}</span>
+      <span style="font-size:1.1rem">${item.icon}</span>
       <span>${item.name}</span>
     </button>
   `).join('');
@@ -588,6 +655,8 @@ async function handleFeed(food) {
   if (isBusy || !currentPet) return;
   isBusy = true;
 
+  // 밥그릇 쪽으로 이동
+  movePetTo(30, true);
   currentPet.hunger = clamp(currentPet.hunger + food.hunger);
   currentPet.happy = clamp(currentPet.happy + food.happy);
   currentPet.energy = clamp(currentPet.energy + food.energy);
@@ -623,6 +692,9 @@ async function handlePlay(play) {
   }
   isBusy = true;
 
+  if (play.id === 'ball') kickToyBall();
+  else movePetTo(48, true);
+
   currentPet.happy = clamp(currentPet.happy + play.happy);
   currentPet.energy = clamp(currentPet.energy + play.energy);
   currentPet.hunger = clamp(currentPet.hunger + play.hunger);
@@ -651,6 +723,8 @@ async function handleRest() {
   closeAllDockMenus();
   isBusy = true;
 
+  // 방석 쪽으로 이동해서 낮잠
+  movePetTo(20, true);
   const stage = document.getElementById('pet-stage');
   stage.classList.remove('stage-bg');
   stage.classList.add('stage-bg-night');
@@ -662,7 +736,7 @@ async function handleRest() {
 
   spawnParticles('💤', 4);
   setPetExpression('sleepy', 2200);
-  setSpeechBubble('쿨쿨... 잠깐 쉬는 중...');
+  setSpeechBubble('쿨쿨... 방석 위에서 쉬는 중...');
   await appendAndSyncMessage('system', '🌙 잠깐 낮잠을 자고 에너지를 회복했어요');
 
   try {
@@ -711,6 +785,8 @@ async function handleSendChat(text) {
   closeAllDockMenus();
   isBusy = true;
 
+  // 대화할 때는 중앙 쪽으로 살짝 다가옴
+  movePetTo(48, true);
   await appendAndSyncMessage('user', cleaned);
   setPetExpression('thinking', 0);
   setSpeechBubble('음... 생각 중...');
@@ -757,7 +833,7 @@ async function loadAndOpenPet(roomCode) {
   renderGameView();
 
   const lastPetMsg = [...messages].reverse().find(m => m.sender === 'pet');
-  setSpeechBubble(lastPetMsg ? lastPetMsg.content : `다시 만나서 반가워! 나는 ${pet.name}이야!`);
+  setSpeechBubble(lastPetMsg ? lastPetMsg.content : `다시 만나서 반가워! 바닥이나 공을 눌러봐!`);
   return true;
 }
 
@@ -838,7 +914,7 @@ document.getElementById('start-btn').addEventListener('click', async () => {
     messages = [];
     renderGameView();
 
-    const greet = `안녕 주인님! 나는 ${created.name}이야. 앞으로 나랑 많이 얘기하고 놀아줘! ✨`;
+    const greet = `안녕 주인님! 나는 ${created.name}이야. 놀이방 바닥이나 공을 눌러도 놀 수 있어! ✨`;
     setSpeechBubble(greet);
     await appendAndSyncMessage('pet', greet);
     playEmotionReaction('excited');
@@ -852,6 +928,25 @@ document.getElementById('start-btn').addEventListener('click', async () => {
   }
 });
 
+// 놀이방 바닥 탭 → 펫이 그곳으로 통통 걸어옴
+document.getElementById('pet-stage').addEventListener('click', (e) => {
+  if (e.target.closest('.overlay-header') || e.target.closest('.right-action-dock') || e.target.closest('#pet-click-target') || e.target.closest('#toy-ball')) {
+    return;
+  }
+  closeAllDockMenus();
+  const rect = e.currentTarget.getBoundingClientRect();
+  const percentX = ((e.clientX - rect.left) / rect.width) * 100;
+  spawnTapRipple(e.clientX, e.clientY);
+  movePetTo(percentX, true);
+});
+
+// 장난감 공 클릭 → 공이 튕기고 펫이 쫓아감
+document.getElementById('toy-ball').addEventListener('click', (e) => {
+  e.stopPropagation();
+  closeAllDockMenus();
+  kickToyBall();
+});
+
 document.getElementById('btn-feed-menu').addEventListener('click', (e) => {
   e.stopPropagation();
   toggleDockMenu('feed');
@@ -860,9 +955,18 @@ document.getElementById('btn-play-menu').addEventListener('click', (e) => {
   e.stopPropagation();
   toggleDockMenu('play');
 });
-document.getElementById('btn-rest').addEventListener('click', handleRest);
-document.getElementById('btn-pet-dock').addEventListener('click', handlePetTouch);
-document.getElementById('pet-click-target').addEventListener('click', handlePetTouch);
+document.getElementById('btn-rest').addEventListener('click', (e) => {
+  e.stopPropagation();
+  handleRest();
+});
+document.getElementById('btn-pet-dock').addEventListener('click', (e) => {
+  e.stopPropagation();
+  handlePetTouch();
+});
+document.getElementById('pet-click-target').addEventListener('click', (e) => {
+  e.stopPropagation();
+  handlePetTouch();
+});
 
 document.addEventListener('click', (e) => {
   if (!e.target.closest('.right-action-dock')) closeAllDockMenus();
@@ -888,7 +992,8 @@ document.getElementById('clear-chat-btn').addEventListener('click', async () => 
   showToast('대화 기록을 비웠어요');
 });
 
-document.getElementById('copy-link-btn').addEventListener('click', async () => {
+document.getElementById('copy-link-btn').addEventListener('click', async (e) => {
+  e.stopPropagation();
   if (!currentPet) return;
   const shareUrl = `${window.location.origin}${window.location.pathname}?code=${encodeURIComponent(currentPet.room_code)}`;
   try {
@@ -900,7 +1005,8 @@ document.getElementById('copy-link-btn').addEventListener('click', async () => {
 });
 
 const modal = document.getElementById('settings-modal');
-document.getElementById('open-settings-btn').addEventListener('click', () => {
+document.getElementById('open-settings-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
   closeAllDockMenus();
   document.getElementById('settings-api-key').value = getClientApiKey();
   document.getElementById('settings-model').value = getSelectedModel();
