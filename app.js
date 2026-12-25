@@ -44,15 +44,29 @@ const PERSONALITY_PRESETS = [
 
 const FOODS = [
   { id: 'onigiri', icon: '🍙', name: '주먹밥', hunger: 22, happy: 6, energy: 6 },
-  { id: 'cake',    icon: '🍰', name: '딸기케이크', hunger: 16, happy: 18, energy: 5 },
+  { id: 'cake',    icon: '🍰', name: '케이크', hunger: 16, happy: 18, energy: 5 },
   { id: 'fish',    icon: '🐟', name: '붕어빵', hunger: 26, happy: 10, energy: 8 },
 ];
 
 const PLAYS = [
   { id: 'ball',  icon: '🎾', name: '공놀이', happy: 18, energy: -14, hunger: -8 },
   { id: 'hide',  icon: '🫣', name: '숨바꼭질', happy: 15, energy: -10, hunger: -6 },
-  { id: 'dance', icon: '🎵', name: '같이 춤추기', happy: 22, energy: -16, hunger: -10 },
+  { id: 'dance', icon: '🎵', name: '춤추기', happy: 22, energy: -16, hunger: -10 },
 ];
+
+const EMOTION_META = {
+  happy:     { label: '😊 기분 좋음', emoji: '✨', count: 4, duration: 2800 },
+  excited:   { label: '🤩 엄청 신남!', emoji: '🎉', count: 6, duration: 3000 },
+  love:      { label: '💕 사랑에 빠짐', emoji: '💖', count: 6, duration: 3000 },
+  sad:       { label: '😢 슬퍼해요', emoji: '💧', count: 4, duration: 3400 },
+  angry:     { label: '😤 삐졌어요', emoji: '💢', count: 4, duration: 3000 },
+  surprised: { label: '😲 깜짝 놀람!', emoji: '❗', count: 4, duration: 2600 },
+  shy:       { label: '🌸 부끄러워요', emoji: '🌸', count: 5, duration: 3000 },
+  curious:   { label: '🤔 궁금해요', emoji: '❓', count: 4, duration: 3000 },
+  sleepy:    { label: '😴 졸려요', emoji: '💤', count: 4, duration: 3200 },
+  hungry:    { label: '🤤 배고파요', emoji: '🍙', count: 3, duration: 3000 },
+  idle:      { label: '😊 평온함', emoji: '', count: 0, duration: 0 },
+};
 
 // ==================== 앱 상태 ====================
 let setupDraft = {
@@ -62,31 +76,20 @@ let setupDraft = {
   personality: PERSONALITY_PRESETS[0].prompt,
 };
 
-let currentPet = null; // DB row
+let currentPet = null;
 let messages = [];
-let aiMode = 'demo'; // 'gemini' | 'demo'
+let aiMode = 'demo';
 let serverHasKey = false;
 let currentExpression = 'idle';
-let activeSubtray = null;
+let activeDockMenu = null; // null | 'feed' | 'play'
 let isBusy = false;
 let resetExprTimer = null;
 let toastTimer = null;
 
-function getClientApiKey() {
-  return localStorage.getItem(LOCAL_AI_KEY) || '';
-}
-
-function getSelectedModel() {
-  return localStorage.getItem(LOCAL_MODEL_KEY) || 'gemini-3.5-flash-lite';
-}
-
-function normalizeCode(code) {
-  return String(code || '').trim().toLowerCase();
-}
-
-function clamp(v, min = 0, max = 100) {
-  return Math.max(min, Math.min(max, Math.round(v)));
-}
+function getClientApiKey() { return localStorage.getItem(LOCAL_AI_KEY) || ''; }
+function getSelectedModel() { return localStorage.getItem(LOCAL_MODEL_KEY) || 'gemini-3.5-flash-lite'; }
+function normalizeCode(code) { return String(code || '').trim().toLowerCase(); }
+function clamp(v, min = 0, max = 100) { return Math.max(min, Math.min(max, Math.round(v))); }
 
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -96,7 +99,7 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
 }
 
-// ==================== Supabase REST API 헬퍼 ====================
+// ==================== Supabase REST 헬퍼 ====================
 function sbHeaders(extra = {}) {
   return {
     apikey: SUPABASE_PUBLISHABLE_KEY,
@@ -146,7 +149,7 @@ async function updatePetInDB(petId, patch) {
 
 async function fetchMessagesFromDB(petId) {
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/mochipet_messages?pet_id=eq.${encodeURIComponent(petId)}&select=*&order=created_at.desc&limit=40`,
+    `${SUPABASE_URL}/rest/v1/mochipet_messages?pet_id=eq.${encodeURIComponent(petId)}&select=*&order=created_at.desc&limit=50`,
     { headers: sbHeaders() }
   );
   if (!res.ok) return [];
@@ -195,9 +198,7 @@ async function callPetAI(userMessage, actionType = 'chat', actionDetail = '') {
     }),
   });
 
-  if (!res.ok) {
-    throw new Error(`AI 응답 오류 (${res.status})`);
-  }
+  if (!res.ok) throw new Error(`AI 응답 오류 (${res.status})`);
   const data = await res.json();
   aiMode = data.mode || 'demo';
   serverHasKey = Boolean(data.hasServerKey);
@@ -205,10 +206,11 @@ async function callPetAI(userMessage, actionType = 'chat', actionDetail = '') {
   return data;
 }
 
-// ==================== SVG 펫 렌더러 ====================
+// ==================== 풍부한 감정 SVG 펫 렌더러 ====================
 function renderPetSVG(appearanceId, expr = 'idle') {
   const a = APPEARANCES.find(x => x.id === appearanceId) || APPEARANCES[0];
 
+  // 눈
   let eyes = `
     <g class="eye-blink">
       <circle cx="44" cy="58" r="5" fill="#1e293b"/>
@@ -217,10 +219,47 @@ function renderPetSVG(appearanceId, expr = 'idle') {
       <circle cx="74.5" cy="56.2" r="1.8" fill="#ffffff"/>
     </g>`;
 
-  if (expr === 'happy' || expr === 'playing') {
+  if (expr === 'happy' || expr === 'playing' || expr === 'shy') {
     eyes = `
-      <path d="M38 59 Q44 51 50 59" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-      <path d="M70 59 Q76 51 82 59" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round" fill="none"/>`;
+      <path d="M38 59 Q44 51 50 59" stroke="#1e293b" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+      <path d="M70 59 Q76 51 82 59" stroke="#1e293b" stroke-width="3.4" stroke-linecap="round" fill="none"/>`;
+  } else if (expr === 'love') {
+    eyes = `
+      <path d="M44 63 C38 58 37 53 40.5 52 C42.5 51.5 44 53.5 44 53.5 C44 53.5 45.5 51.5 47.5 52 C51 53 50 58 44 63 Z" fill="#f43f5e"/>
+      <path d="M76 63 C70 58 69 53 72.5 52 C74.5 51.5 76 53.5 76 53.5 C76 53.5 77.5 51.5 79.5 52 C83 53 82 58 76 63 Z" fill="#f43f5e"/>`;
+  } else if (expr === 'excited') {
+    eyes = `
+      <polygon points="44,50 46,55 51,56 47,59 48,64 44,61 40,64 41,59 37,56 42,55" fill="#f59e0b" stroke="#1e293b" stroke-width="1.3"/>
+      <polygon points="76,50 78,55 83,56 79,59 80,64 76,61 72,64 73,59 69,56 74,55" fill="#f59e0b" stroke="#1e293b" stroke-width="1.3"/>`;
+  } else if (expr === 'sad') {
+    eyes = `
+      <circle cx="44" cy="60" r="4.6" fill="#1e293b"/>
+      <circle cx="42.5" cy="58.5" r="2" fill="#ffffff"/>
+      <circle cx="76" cy="60" r="4.6" fill="#1e293b"/>
+      <circle cx="74.5" cy="58.5" r="2" fill="#ffffff"/>
+      <path d="M37 54 L48 51" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M83 54 L72 51" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M38 66 C36 70 38 73 40 73 C42 73 43 70 40 66 Z" fill="#38bdf8"/>
+      <path d="M80 66 C78 70 80 73 82 73 C84 73 85 70 82 66 Z" fill="#38bdf8"/>`;
+  } else if (expr === 'angry') {
+    eyes = `
+      <path d="M37 52 L49 57" stroke="#1e293b" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M83 52 L71 57" stroke="#1e293b" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="44" cy="60" r="4.2" fill="#1e293b"/>
+      <circle cx="76" cy="60" r="4.2" fill="#1e293b"/>`;
+  } else if (expr === 'surprised') {
+    eyes = `
+      <circle cx="44" cy="57" r="6.8" fill="#ffffff" stroke="#1e293b" stroke-width="2.6"/>
+      <circle cx="44" cy="57" r="2.8" fill="#1e293b"/>
+      <circle cx="76" cy="57" r="6.8" fill="#ffffff" stroke="#1e293b" stroke-width="2.6"/>
+      <circle cx="76" cy="57" r="2.8" fill="#1e293b"/>`;
+  } else if (expr === 'curious' || expr === 'thinking') {
+    eyes = `
+      <circle cx="44" cy="58" r="5" fill="#1e293b"/>
+      <circle cx="43" cy="56" r="1.8" fill="#ffffff"/>
+      <circle cx="76" cy="56" r="5.4" fill="#1e293b"/>
+      <circle cx="75" cy="54" r="1.8" fill="#ffffff"/>
+      <path d="M70 47 Q76 44 82 48" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
   } else if (expr === 'sleepy') {
     eyes = `
       <path d="M38 59 Q44 63 50 59" stroke="#1e293b" stroke-width="3" stroke-linecap="round" fill="none"/>
@@ -233,29 +272,47 @@ function renderPetSVG(appearanceId, expr = 'idle') {
       <path d="M82 52 L72 54" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>`;
   }
 
+  // 입
   let mouth = `<path d="M55 67 Q60 72 65 67" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" fill="none"/>`;
-  if (expr === 'eating') {
-    mouth = `<ellipse cx="60" cy="69" rx="6" ry="5.5" fill="#fb7185" stroke="#1e293b" stroke-width="2.5"/>`;
-  } else if (expr === 'happy' || expr === 'playing') {
-    mouth = `<path d="M53 66 Q60 76 67 66 Z" fill="#fb7185" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round"/>`;
-  } else if (expr === 'hungry') {
-    mouth = `<path d="M55 71 Q60 66 65 71" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" fill="none"/>`;
+  if (expr === 'eating' || expr === 'surprised') {
+    mouth = `<ellipse cx="60" cy="70" rx="5.5" ry="6" fill="#fb7185" stroke="#1e293b" stroke-width="2.4"/>`;
+  } else if (expr === 'happy' || expr === 'playing' || expr === 'excited' || expr === 'love') {
+    mouth = `<path d="M52 66 Q60 77 68 66 Z" fill="#fb7185" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round"/>`;
+  } else if (expr === 'sad' || expr === 'hungry') {
+    mouth = `<path d="M54 73 Q60 67 66 73" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
+  } else if (expr === 'angry') {
+    mouth = `<path d="M53 72 L57 69 L60 72 L63 69 L67 72" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+  } else if (expr === 'shy') {
+    mouth = `<path d="M54 68 Q57 72 60 68 Q63 72 66 68" stroke="#1e293b" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
   } else if (expr === 'sleepy') {
     mouth = `<circle cx="60" cy="69" r="3" fill="#1e293b"/>`;
-  } else if (expr === 'thinking') {
-    mouth = `<path d="M56 69 L64 68" stroke="#1e293b" stroke-width="2.6" stroke-linecap="round"/>`;
+  } else if (expr === 'curious' || expr === 'thinking') {
+    mouth = `<ellipse cx="60" cy="70" rx="3.4" ry="3.8" fill="none" stroke="#1e293b" stroke-width="2.4"/>`;
   }
 
+  // 볼터치 강도
+  const cheekOpacity = (expr === 'shy' || expr === 'love') ? '0.9' : (expr === 'angry' ? '0.75' : '0.52');
+
+  // 귀 (슬플 때는 살짝 처짐!)
+  const earDroop = expr === 'sad' ? 14 : 0;
   let ears = `
-    <ellipse cx="34" cy="30" rx="10" ry="15" transform="rotate(-18 34 30)" fill="${a.ear}" stroke="#334155" stroke-width="3"/>
-    <ellipse cx="86" cy="30" rx="10" ry="15" transform="rotate(18 86 30)" fill="${a.ear}" stroke="#334155" stroke-width="3"/>`;
+    <ellipse cx="34" cy="${30 + earDroop * 0.4}" rx="10" ry="15" transform="rotate(${-18 - earDroop * 1.4} 34 ${30 + earDroop * 0.4})" fill="${a.ear}" stroke="#334155" stroke-width="3"/>
+    <ellipse cx="86" cy="${30 + earDroop * 0.4}" rx="10" ry="15" transform="rotate(${18 + earDroop * 1.4} 86 ${30 + earDroop * 0.4})" fill="${a.ear}" stroke="#334155" stroke-width="3"/>`;
   if (appearanceId === 'sky') {
     ears = `
-      <polygon points="28,42 32,16 50,34" fill="${a.ear}" stroke="#334155" stroke-width="3" stroke-linejoin="round"/>
-      <polygon points="92,42 88,16 70,34" fill="${a.ear}" stroke="#334155" stroke-width="3" stroke-linejoin="round"/>`;
+      <polygon points="28,42 32,${16 + earDroop * 0.5} 50,34" fill="${a.ear}" stroke="#334155" stroke-width="3" stroke-linejoin="round"/>
+      <polygon points="92,42 88,${16 + earDroop * 0.5} 70,34" fill="${a.ear}" stroke="#334155" stroke-width="3" stroke-linejoin="round"/>`;
   } else if (appearanceId === 'mint') {
-    ears = `<circle cx="60" cy="22" r="8" fill="${a.ear}" stroke="#334155" stroke-width="3"/>`;
+    ears = `<circle cx="60" cy="${22 + earDroop * 0.3}" r="8" fill="${a.ear}" stroke="#334155" stroke-width="3"/>`;
   }
+
+  // 팔 동작 (기쁘거나 신나면 만세! 슬프면 축 처짐!)
+  const armUp = (expr === 'excited' || expr === 'happy' || expr === 'surprised' || expr === 'playing');
+  const arms = armUp
+    ? `<ellipse cx="22" cy="60" rx="6" ry="4.5" transform="rotate(35 22 60)" fill="${a.body}" stroke="#334155" stroke-width="2.5"/>
+       <ellipse cx="98" cy="60" rx="6" ry="4.5" transform="rotate(-35 98 60)" fill="${a.body}" stroke="#334155" stroke-width="2.5"/>`
+    : `<ellipse cx="26" cy="75" rx="6" ry="4.5" transform="rotate(-25 26 75)" fill="${a.body}" stroke="#334155" stroke-width="2.5"/>
+       <ellipse cx="94" cy="75" rx="6" ry="4.5" transform="rotate(25 94 75)" fill="${a.body}" stroke="#334155" stroke-width="2.5"/>`;
 
   return `
     <svg viewBox="0 0 120 120" width="100%" height="100%">
@@ -264,10 +321,9 @@ function renderPetSVG(appearanceId, expr = 'idle') {
             fill="${a.body}" stroke="#334155" stroke-width="3.2"/>
       <path d="M28 80 C34 95 86 95 92 80 C88 94 76 99 60 99 C44 99 32 94 28 80 Z"
             fill="${a.shade}" opacity="0.7"/>
-      <ellipse cx="34" cy="66" rx="6.5" ry="3.8" fill="${a.cheek}" opacity="0.55"/>
-      <ellipse cx="86" cy="66" rx="6.5" ry="3.8" fill="${a.cheek}" opacity="0.55"/>
-      <ellipse cx="26" cy="74" rx="6" ry="4.5" transform="rotate(-25 26 74)" fill="${a.body}" stroke="#334155" stroke-width="2.5"/>
-      <ellipse cx="94" cy="74" rx="6" ry="4.5" transform="rotate(25 94 74)" fill="${a.body}" stroke="#334155" stroke-width="2.5"/>
+      <ellipse cx="34" cy="66" rx="7" ry="4" fill="${a.cheek}" opacity="${cheekOpacity}"/>
+      <ellipse cx="86" cy="66" rx="7" ry="4" fill="${a.cheek}" opacity="${cheekOpacity}"/>
+      ${arms}
       ${eyes}
       ${mouth}
     </svg>
@@ -280,12 +336,15 @@ function setPetExpression(expr, durationMs = 0) {
   const sprite = document.getElementById('pet-sprite');
   if (!sprite || !currentPet) return;
   sprite.innerHTML = renderPetSVG(currentPet.appearance, expr);
-  sprite.className = 'pet-sprite ' + (
-    expr === 'happy' ? 'pet-happy' :
-    expr === 'eating' ? 'pet-eating' :
-    expr === 'playing' ? 'pet-playing' :
-    expr === 'thinking' ? 'pet-thinking' : 'pet-idle'
-  );
+  sprite.className = `pet-sprite pet-${expr}`;
+
+  // 상단 감정 배지도 즉시 반영
+  const moodPill = document.getElementById('mood-pill');
+  if (EMOTION_META[expr] && expr !== 'idle') {
+    moodPill.textContent = EMOTION_META[expr].label;
+  } else {
+    updateBaseMoodPill();
+  }
 
   if (durationMs > 0) {
     resetExprTimer = setTimeout(() => {
@@ -296,17 +355,25 @@ function setPetExpression(expr, durationMs = 0) {
   }
 }
 
+function playEmotionReaction(emotion) {
+  const meta = EMOTION_META[emotion] || EMOTION_META.happy;
+  setPetExpression(emotion in EMOTION_META ? emotion : 'happy', meta.duration || 2800);
+  if (meta.emoji && meta.count > 0) {
+    spawnParticles(meta.emoji, meta.count);
+  }
+}
+
 function spawnParticles(emoji, count = 4) {
   const layer = document.getElementById('particle-layer');
   for (let i = 0; i < count; i++) {
     const el = document.createElement('span');
     el.textContent = emoji;
     el.className = 'particle-anim';
-    el.style.left = (34 + Math.random() * 32) + '%';
-    el.style.top = (42 + Math.random() * 18) + '%';
-    el.style.animationDelay = (i * 90) + 'ms';
+    el.style.left = (28 + Math.random() * 44) + '%';
+    el.style.top = (38 + Math.random() * 24) + '%';
+    el.style.animationDelay = (i * 95) + 'ms';
     layer.appendChild(el);
-    setTimeout(() => el.remove(), 1400);
+    setTimeout(() => el.remove(), 1450);
   }
 }
 
@@ -315,8 +382,8 @@ function spawnFoodFly(emoji) {
   const el = document.createElement('span');
   el.textContent = emoji;
   el.className = 'food-anim';
-  el.style.left = '48%';
-  el.style.top = '54%';
+  el.style.left = '52%';
+  el.style.top = '52%';
   layer.appendChild(el);
   setTimeout(() => el.remove(), 950);
 }
@@ -375,8 +442,26 @@ function updateAiBadge() {
   const badge = document.getElementById('ai-mode-badge');
   const connected = aiMode === 'gemini' || Boolean(getClientApiKey()) || serverHasKey;
   badge.textContent = connected
-    ? `☁️ 클라우드 동기화 · ✨ ${getSelectedModel()}`
-    : '☁️ 클라우드 동기화 · 데모 모드 (설정에서 Gemini 연결)';
+    ? `☁️ 동기화 · ✨ ${getSelectedModel()}`
+    : '☁️ 동기화 · 데모 모드';
+}
+
+function updateBaseMoodPill() {
+  if (!currentPet) return;
+  const moodPill = document.getElementById('mood-pill');
+  if (currentPet.hunger <= 25) moodPill.textContent = '🤤 배고파요';
+  else if (currentPet.energy <= 20) moodPill.textContent = '😴 졸려요';
+  else if (currentPet.happy >= 80) moodPill.textContent = '🥰 최고로 행복';
+  else if (currentPet.happy >= 50) moodPill.textContent = '😊 기분 좋음';
+  else moodPill.textContent = '🥺 심심해요';
+}
+
+function updateStatsUI() {
+  if (!currentPet) return;
+  document.getElementById('stat-hunger-val').textContent = currentPet.hunger;
+  document.getElementById('stat-happy-val').textContent = currentPet.happy;
+  document.getElementById('stat-energy-val').textContent = currentPet.energy;
+  if (currentExpression === 'idle') updateBaseMoodPill();
 }
 
 function renderGameView() {
@@ -392,24 +477,7 @@ function renderGameView() {
   updateAiBadge();
   updateStatsUI();
   setPetExpression(currentExpression, 0);
-  renderChatLog();
-}
-
-function updateStatsUI() {
-  if (!currentPet) return;
-  document.getElementById('stat-hunger-val').textContent = currentPet.hunger;
-  document.getElementById('stat-hunger-bar').style.width = currentPet.hunger + '%';
-  document.getElementById('stat-happy-val').textContent = currentPet.happy;
-  document.getElementById('stat-happy-bar').style.width = currentPet.happy + '%';
-  document.getElementById('stat-energy-val').textContent = currentPet.energy;
-  document.getElementById('stat-energy-bar').style.width = currentPet.energy + '%';
-
-  const moodPill = document.getElementById('mood-pill');
-  if (currentPet.hunger <= 25) moodPill.textContent = '🤤 배고파요';
-  else if (currentPet.energy <= 20) moodPill.textContent = '😴 졸려요';
-  else if (currentPet.happy >= 80) moodPill.textContent = '🥰 최고로 행복';
-  else if (currentPet.happy >= 50) moodPill.textContent = '😊 기분 좋음';
-  else moodPill.textContent = '🥺 심심해요';
+  renderChatLog(true);
 }
 
 function setSpeechBubble(text) {
@@ -424,10 +492,10 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function renderChatLog() {
+function renderChatLog(scrollToBottom = false) {
   const log = document.getElementById('chat-log');
   if (!messages.length) {
-    log.innerHTML = `<div class="chat-empty">아직 대화가 없어요. 먼저 인사를 건네보세요!</div>`;
+    log.innerHTML = `<div class="chat-empty">아직 대화가 없어요. 아래 입력창에서 먼저 말을 걸어보세요!</div>`;
     return;
   }
 
@@ -442,53 +510,67 @@ function renderChatLog() {
     `;
   }).join('');
 
-  log.scrollTop = log.scrollHeight;
+  if (scrollToBottom) {
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+    });
+  }
 }
 
 async function appendAndSyncMessage(sender, content) {
   const optimistic = { sender, content, created_at: new Date().toISOString() };
   messages.push(optimistic);
-  if (messages.length > 40) messages = messages.slice(-40);
-  renderChatLog();
+  if (messages.length > 50) messages = messages.slice(-50);
+  renderChatLog(true);
   if (currentPet) {
     insertMessageToDB(currentPet.id, sender, content).catch(() => {});
   }
 }
 
-// ==================== 게임 액션 ====================
-function toggleSubtray(type) {
-  const tray = document.getElementById('action-subtray');
-  const itemsWrap = document.getElementById('subtray-items');
+// ==================== 우측 세로 액션 도크 팝아웃 ====================
+function closeAllDockMenus() {
+  activeDockMenu = null;
+  document.getElementById('subtray-feed').classList.add('hidden');
+  document.getElementById('subtray-play').classList.add('hidden');
+  document.getElementById('btn-feed-menu').classList.remove('active');
+  document.getElementById('btn-play-menu').classList.remove('active');
+}
 
-  if (activeSubtray === type) {
-    activeSubtray = null;
-    tray.classList.add('hidden');
+function toggleDockMenu(type) {
+  if (activeDockMenu === type) {
+    closeAllDockMenus();
     return;
   }
+  closeAllDockMenus();
+  activeDockMenu = type;
 
-  activeSubtray = type;
+  const isFeed = type === 'feed';
+  const tray = document.getElementById(isFeed ? 'subtray-feed' : 'subtray-play');
+  const btn = document.getElementById(isFeed ? 'btn-feed-menu' : 'btn-play-menu');
+  const list = isFeed ? FOODS : PLAYS;
+
+  btn.classList.add('active');
   tray.classList.remove('hidden');
-
-  const list = type === 'feed' ? FOODS : PLAYS;
-  itemsWrap.innerHTML = list.map(item => `
+  tray.innerHTML = list.map(item => `
     <button type="button" data-id="${item.id}" class="sub-action-btn">
-      <span style="font-size:1.2rem">${item.icon}</span>
+      <span style="font-size:1.15rem">${item.icon}</span>
       <span>${item.name}</span>
     </button>
   `).join('');
 
-  itemsWrap.querySelectorAll('.sub-action-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const item = list.find(x => x.id === btn.dataset.id);
+  tray.querySelectorAll('.sub-action-btn').forEach(sub => {
+    sub.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const item = list.find(x => x.id === sub.dataset.id);
+      closeAllDockMenus();
       if (!item) return;
-      activeSubtray = null;
-      tray.classList.add('hidden');
-      if (type === 'feed') handleFeed(item);
+      if (isFeed) handleFeed(item);
       else handlePlay(item);
     });
   });
 }
 
+// ==================== 게임 액션 ====================
 async function syncStatsPatch() {
   if (!currentPet) return;
   try {
@@ -514,13 +596,14 @@ async function handleFeed(food) {
 
   spawnFoodFly(food.icon);
   spawnParticles('✨', 4);
-  setPetExpression('eating', 1800);
+  setPetExpression('eating', 1600);
   setSpeechBubble('냠냠...');
   await appendAndSyncMessage('system', `${food.icon} ${food.name}을(를) 주었어요`);
 
   try {
     const res = await callPetAI('', 'feed', food.name);
     setSpeechBubble(res.reply);
+    playEmotionReaction(res.emotion || 'happy');
     await appendAndSyncMessage('pet', res.reply);
   } catch (e) {
     setSpeechBubble('냠냠 맛있어!');
@@ -532,8 +615,8 @@ async function handleFeed(food) {
 async function handlePlay(play) {
   if (isBusy || !currentPet) return;
   if (currentPet.energy < 10) {
-    setPetExpression('sleepy', 1800);
-    const msg = '으으 너무 졸려서 놀 힘이 없어... 잠깐 쉬게 해줘! 🌙';
+    playEmotionReaction('sleepy');
+    const msg = '으으 너무 졸려서 놀 힘이 없어... 오른쪽 쉬기 버튼 눌러줘! 🌙';
     setSpeechBubble(msg);
     await appendAndSyncMessage('pet', msg);
     return;
@@ -547,13 +630,14 @@ async function handlePlay(play) {
   syncStatsPatch();
 
   spawnParticles(play.icon, 5);
-  setPetExpression('playing', 1900);
+  setPetExpression('playing', 1700);
   setSpeechBubble('신난다!!');
   await appendAndSyncMessage('system', `${play.icon} 함께 ${play.name}을(를) 했어요`);
 
   try {
     const res = await callPetAI('', 'play', play.name);
     setSpeechBubble(res.reply);
+    playEmotionReaction(res.emotion || 'excited');
     await appendAndSyncMessage('pet', res.reply);
   } catch (e) {
     setSpeechBubble('너무 재밌었어!');
@@ -564,6 +648,7 @@ async function handlePlay(play) {
 
 async function handleRest() {
   if (isBusy || !currentPet) return;
+  closeAllDockMenus();
   isBusy = true;
 
   const stage = document.getElementById('pet-stage');
@@ -576,7 +661,7 @@ async function handleRest() {
   syncStatsPatch();
 
   spawnParticles('💤', 4);
-  setPetExpression('sleepy', 2000);
+  setPetExpression('sleepy', 2200);
   setSpeechBubble('쿨쿨... 잠깐 쉬는 중...');
   await appendAndSyncMessage('system', '🌙 잠깐 낮잠을 자고 에너지를 회복했어요');
 
@@ -586,6 +671,7 @@ async function handleRest() {
       stage.classList.remove('stage-bg-night');
       stage.classList.add('stage-bg');
       setSpeechBubble(res.reply);
+      playEmotionReaction(res.emotion || 'happy');
       await appendAndSyncMessage('pet', res.reply);
       isBusy = false;
     }, 850);
@@ -598,6 +684,7 @@ async function handleRest() {
 
 async function handlePetTouch() {
   if (isBusy || !currentPet) return;
+  closeAllDockMenus();
   isBusy = true;
 
   currentPet.happy = clamp(currentPet.happy + 5);
@@ -605,11 +692,12 @@ async function handlePetTouch() {
   syncStatsPatch();
 
   spawnParticles('💖', 4);
-  setPetExpression('happy', 1500);
+  setPetExpression('love', 1600);
 
   try {
     const res = await callPetAI('', 'pet', '');
     setSpeechBubble(res.reply);
+    playEmotionReaction(res.emotion || 'love');
   } catch (e) {
     setSpeechBubble('헤헤 기분 좋아! 💕');
   } finally {
@@ -620,6 +708,7 @@ async function handlePetTouch() {
 async function handleSendChat(text) {
   const cleaned = text.trim();
   if (!cleaned || isBusy || !currentPet) return;
+  closeAllDockMenus();
   isBusy = true;
 
   await appendAndSyncMessage('user', cleaned);
@@ -628,14 +717,14 @@ async function handleSendChat(text) {
 
   try {
     const res = await callPetAI(cleaned, 'chat', '');
-    setPetExpression('happy', 1500);
     setSpeechBubble(res.reply);
+    playEmotionReaction(res.emotion || 'happy');
     await appendAndSyncMessage('pet', res.reply);
     if (res.warning) {
       showToast('Gemini 키 확인 필요: 데모 응답으로 대체됨');
     }
   } catch (e) {
-    setPetExpression('idle', 0);
+    setPetExpression('sad', 2000);
     setSpeechBubble('잠깐 통신이 흔들렸어. 다시 말해줄래?');
   } finally {
     isBusy = false;
@@ -654,7 +743,6 @@ async function loadAndOpenPet(roomCode) {
   const pet = await fetchPetByCode(roomCode);
   if (!pet) return false;
 
-  // 마지막 업데이트 이후 경과 시간 반영 (부드럽게)
   const minsPassed = Math.floor((Date.now() - new Date(pet.updated_at).getTime()) / 60000);
   if (minsPassed >= 5) {
     pet.hunger = clamp(pet.hunger - Math.min(30, Math.floor(minsPassed * 0.4)));
@@ -750,11 +838,10 @@ document.getElementById('start-btn').addEventListener('click', async () => {
     messages = [];
     renderGameView();
 
-    const greet = `안녕 주인님! 나는 ${created.name}이야. 앞으로 나랑 밥도 먹고 신나게 놀아줘! ✨`;
+    const greet = `안녕 주인님! 나는 ${created.name}이야. 앞으로 나랑 많이 얘기하고 놀아줘! ✨`;
     setSpeechBubble(greet);
     await appendAndSyncMessage('pet', greet);
-    spawnParticles('🎉', 6);
-    setPetExpression('happy', 1800);
+    playEmotionReaction('excited');
     showToast('🎉 새 펫이 클라우드에 저장됐어요!');
   } catch (e) {
     errEl.textContent = e.message;
@@ -765,10 +852,21 @@ document.getElementById('start-btn').addEventListener('click', async () => {
   }
 });
 
-document.getElementById('btn-feed-menu').addEventListener('click', () => toggleSubtray('feed'));
-document.getElementById('btn-play-menu').addEventListener('click', () => toggleSubtray('play'));
+document.getElementById('btn-feed-menu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleDockMenu('feed');
+});
+document.getElementById('btn-play-menu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleDockMenu('play');
+});
 document.getElementById('btn-rest').addEventListener('click', handleRest);
+document.getElementById('btn-pet-dock').addEventListener('click', handlePetTouch);
 document.getElementById('pet-click-target').addEventListener('click', handlePetTouch);
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.right-action-dock')) closeAllDockMenus();
+});
 
 document.getElementById('chat-form').addEventListener('submit', e => {
   e.preventDefault();
@@ -785,7 +883,7 @@ document.querySelectorAll('.quick-chip').forEach(chip => {
 document.getElementById('clear-chat-btn').addEventListener('click', async () => {
   if (!currentPet) return;
   messages = [];
-  renderChatLog();
+  renderChatLog(false);
   await clearMessagesInDB(currentPet.id);
   showToast('대화 기록을 비웠어요');
 });
@@ -801,9 +899,9 @@ document.getElementById('copy-link-btn').addEventListener('click', async () => {
   }
 });
 
-// 설정 모달
 const modal = document.getElementById('settings-modal');
 document.getElementById('open-settings-btn').addEventListener('click', () => {
+  closeAllDockMenus();
   document.getElementById('settings-api-key').value = getClientApiKey();
   document.getElementById('settings-model').value = getSelectedModel();
   document.getElementById('settings-personality').value = currentPet?.personality || '';
@@ -850,7 +948,6 @@ document.getElementById('switch-pet-btn').addEventListener('click', () => {
   renderSetupView();
 });
 
-// 탭으로 돌아올 때 다른 기기의 변경사항 자동 동기화
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && currentPet && !isBusy) {
     loadAndOpenPet(currentPet.room_code).catch(() => {});

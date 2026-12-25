@@ -9,10 +9,11 @@
   --primary-hover: #256647;
   --primary-fg: #ffffff;
   --danger: #dc2626;
-  --shadow: 0 8px 24px rgba(24, 39, 28, 0.06);
+  --shadow: 0 8px 24px rgba(24, 39, 28, 0.08);
   --radius-xl: 24px;
   --radius-lg: 16px;
   --radius-md: 12px;
+  --stage-height: 46dvh;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -26,7 +27,7 @@
     --primary: #3fa373;
     --primary-hover: #4db884;
     --primary-fg: #0b1912;
-    --shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+    --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   }
 }
 
@@ -53,12 +54,6 @@ button, input, textarea, select {
   display: none !important;
 }
 
-.app-shell {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 16px 14px 32px;
-}
-
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -69,7 +64,8 @@ button, input, textarea, select {
 /* ==================== Setup View ==================== */
 .setup-wrap {
   max-width: 500px;
-  margin: 12px auto;
+  margin: 18px auto;
+  padding: 0 14px 32px;
 }
 
 .setup-card {
@@ -98,9 +94,9 @@ button, input, textarea, select {
 
 .muted-text-xs {
   margin: 2px 0 0;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--muted);
-  line-height: 1.45;
+  line-height: 1.4;
 }
 
 .pill-badge {
@@ -133,7 +129,6 @@ button, input, textarea, select {
   font-weight: 600;
   color: var(--muted);
   cursor: pointer;
-  transition: all 0.15s ease;
 }
 
 .tab-btn.active {
@@ -175,20 +170,15 @@ button, input, textarea, select {
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
 }
 
-.ap-btn.selected {
+.ap-btn.selected,
+.trait-btn.selected {
   border-color: var(--primary);
   background: var(--surface);
 }
 
-.two-col {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
+.two-col,
 .preset-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -204,12 +194,6 @@ button, input, textarea, select {
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.trait-btn.selected {
-  border-color: var(--primary);
-  background: var(--surface);
 }
 
 .field {
@@ -234,7 +218,6 @@ button, input, textarea, select {
   background: var(--bg);
   font-size: 0.88rem;
   outline: none;
-  transition: border-color 0.15s ease;
 }
 
 .field input:focus,
@@ -267,7 +250,7 @@ button, input, textarea, select {
 }
 
 .btn:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .btn-primary {
@@ -285,16 +268,13 @@ button, input, textarea, select {
 }
 
 .btn-ghost {
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
-  color: var(--text);
-  padding: 7px 11px;
-  font-size: 0.8rem;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  color: #1e293b;
+  padding: 6px 10px;
+  font-size: 0.82rem;
   border-radius: 11px;
-}
-
-.btn-ghost:hover {
-  opacity: 0.88;
+  backdrop-filter: blur(6px);
 }
 
 .btn-danger-outline {
@@ -309,7 +289,7 @@ button, input, textarea, select {
   border: none;
   background: transparent;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 8px;
@@ -330,30 +310,43 @@ button, input, textarea, select {
   font-size: 0.9rem;
 }
 
-/* ==================== Main Game View ==================== */
-.game-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+/* ==================== Fixed Header ==================== */
+.fixed-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  padding: 8px 12px;
+  pointer-events: none;
 }
 
-.top-bar {
-  padding: 12px 16px;
+.header-inner {
+  max-width: 760px;
+  margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.86);
+  color: #1c241e;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 18px;
+  padding: 7px 12px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07);
+  backdrop-filter: blur(10px);
+  pointer-events: auto;
 }
 
 .pet-identity {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
 .avatar-emoji {
-  font-size: 1.5rem;
+  font-size: 1.35rem;
   flex-shrink: 0;
 }
 
@@ -364,152 +357,163 @@ button, input, textarea, select {
 .pet-title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .pet-title-row h1 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .trait-pill {
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   font-weight: 600;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: var(--surface-soft);
-  color: var(--text);
+  background: #e8f5e9;
+  color: #1f5c3e;
   white-space: nowrap;
 }
 
 .sub-status {
-  margin: 2px 0 0;
-  font-size: 0.76rem;
-  color: var(--muted);
+  margin: 1px 0 0;
+  font-size: 0.72rem;
+  color: #5c685f;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.top-actions {
-  display: flex;
+.mini-stats {
+  display: none;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
 }
 
-.game-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
-  align-items: start;
-}
-
-@media (min-width: 768px) {
-  .game-grid {
-    grid-template-columns: 1fr 1fr;
+@media (min-width: 560px) {
+  .mini-stats {
+    display: flex;
   }
 }
 
-/* ==================== Stage Panel ==================== */
-.stage-panel {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+.mini-stat {
+  font-size: 0.75rem;
+  background: #f1f5f9;
+  color: #1e293b;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
 }
 
-.pet-stage {
-  height: 276px;
-  border-radius: 20px;
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+.top-actions {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  padding-bottom: 24px;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+/* ==================== Fixed Monster Stage (top: 30dvh = 중앙에서 20% 위 고정) ==================== */
+.fixed-stage {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--stage-height);
+  z-index: 20;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
   user-select: none;
 }
 
 .stage-bg {
   background:
-    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.6), transparent 50%),
-    radial-gradient(circle at 80% 80%, rgba(167, 243, 208, 0.35), transparent 55%),
-    linear-gradient(180deg, #e8f5e9 0%, #d8f0dc 68%, #c6e6cb 68%, #b9dfbf 100%);
+    radial-gradient(circle at 20% 25%, rgba(255, 255, 255, 0.65), transparent 48%),
+    radial-gradient(circle at 80% 75%, rgba(167, 243, 208, 0.35), transparent 55%),
+    linear-gradient(180deg, #e8f5e9 0%, #d8f0dc 74%, #c6e6cb 74%, #b9dfbf 100%);
 }
 
 .stage-bg-night {
   background:
-    radial-gradient(circle at 75% 20%, rgba(254, 240, 138, 0.3), transparent 45%),
-    linear-gradient(180deg, #1e293b 0%, #273549 68%, #1e293b 68%, #172030 100%);
+    radial-gradient(circle at 75% 22%, rgba(254, 240, 138, 0.3), transparent 45%),
+    linear-gradient(180deg, #1e293b 0%, #273549 74%, #1e293b 74%, #172030 100%);
 }
 
 .pixel-dots {
-  background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
   background-size: 8px 8px;
 }
 
-.stage-hud {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  right: 12px;
+.stage-top-meta {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(760px, calc(100% - 24px));
   display: flex;
   align-items: center;
   justify-content: space-between;
   pointer-events: none;
+  z-index: 25;
 }
 
 .hud-pill {
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.88);
   color: #1e293b;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 999px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+/* 핵심: 스크롤과 무관하게 화면 정중앙(50%)에서 20% 위(30dvh)에 고정 */
+.monster-anchor {
+  position: fixed;
+  top: 30dvh;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 24;
+  width: min(360px, calc(100% - 136px));
 }
 
 .speech-wrap {
-  position: absolute;
-  top: 48px;
-  left: 14px;
-  right: 14px;
+  margin-bottom: 6px;
   display: flex;
   justify-content: center;
+  width: 100%;
   pointer-events: none;
-  z-index: 20;
 }
 
 .speech-bubble {
-  max-width: 92%;
+  max-width: 100%;
   background: rgba(255, 255, 255, 0.96);
   color: #1e293b;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  padding: 8px 14px;
+  padding: 7px 13px;
   border-radius: 16px;
   border: 1px solid rgba(148, 163, 184, 0.35);
   box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
   text-align: center;
-  line-height: 1.4;
+  line-height: 1.38;
 }
 
 .particle-layer {
   position: absolute;
-  inset: 0;
+  inset: -24px;
   pointer-events: none;
   z-index: 30;
 }
 
 .pet-touch-btn {
   position: relative;
-  z-index: 10;
   border: none;
   background: transparent;
   padding: 0;
@@ -518,211 +522,205 @@ button, input, textarea, select {
 }
 
 .pet-sprite {
-  width: 132px;
-  height: 132px;
+  width: 124px;
+  height: 124px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+@media (min-width: 640px) {
+  .pet-sprite {
+    width: 138px;
+    height: 138px;
+  }
+}
+
 .pet-shadow {
-  width: 88px;
-  height: 12px;
-  background: rgba(0, 0, 0, 0.12);
+  width: 82px;
+  height: 11px;
+  background: rgba(0, 0, 0, 0.13);
   border-radius: 999px;
   margin: -8px auto 0;
   filter: blur(2px);
 }
 
-/* ==================== Stats ==================== */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.stat-box {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.stat-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.76rem;
-}
-
-.stat-head strong {
-  font-variant-numeric: tabular-nums;
-}
-
-.bar-track {
-  height: 7px;
-  border-radius: 999px;
-  background: var(--surface-soft);
-  overflow: hidden;
-}
-
-.bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.3s ease;
-}
-
-.bar-hunger { background: #f59e0b; }
-.bar-happy  { background: #f43f5e; }
-.bar-energy { background: #10b981; }
-
-/* ==================== Actions ==================== */
-.actions-area {
+/* ==================== 화면 오른쪽 세로 기능 바 ==================== */
+.right-action-dock {
+  position: fixed;
+  right: 10px;
+  top: 29dvh;
+  transform: translateY(-50%);
+  z-index: 35;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.action-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+@media (min-width: 860px) {
+  .right-action-dock {
+    right: max(18px, calc(50% - 410px));
+  }
 }
 
-.action-btn {
+.dock-btn-wrap {
+  position: relative;
+}
+
+.dock-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.92);
+  color: #1e293b;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.1);
+  backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 11px 8px;
-  border-radius: 15px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  font-size: 0.8rem;
-  font-weight: 600;
+  justify-content: center;
+  gap: 2px;
   cursor: pointer;
   transition: transform 0.12s ease, background 0.15s ease;
 }
 
-.action-btn:hover {
-  background: var(--surface-soft);
+.dock-btn:hover {
+  background: #ffffff;
+  transform: translateX(-2px);
 }
 
-.action-btn:active {
-  transform: scale(0.96);
+.dock-btn:active {
+  transform: scale(0.94);
 }
 
-.action-icon {
-  font-size: 1.3rem;
+.dock-btn.active {
+  border-color: var(--primary);
+  background: #e8f5e9;
 }
 
-.subtray {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 15px;
-  padding: 9px;
+.dock-icon {
+  font-size: 1.2rem;
+  line-height: 1;
 }
 
-.subtray-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+.dock-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.dock-popout {
+  position: absolute;
+  right: 62px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 16px;
+  padding: 6px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+  z-index: 45;
+  white-space: nowrap;
 }
 
 .sub-action-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 8px 6px;
+  gap: 2px;
+  padding: 6px 9px;
   border-radius: 11px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  font-size: 0.78rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .sub-action-btn:hover {
-  background: var(--surface-soft);
+  background: #e8f5e9;
+  border-color: var(--primary);
 }
 
-/* ==================== Chat Panel ==================== */
-.chat-panel {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  height: 495px;
+/* ==================== 메인 AI 채팅 피드 (스크롤 영역) ==================== */
+.chat-feed-container {
+  padding-top: calc(var(--stage-height) + 12px);
+  padding-bottom: 132px;
+  padding-left: 12px;
+  padding-right: 12px;
+  min-height: 100dvh;
 }
 
-.chat-head {
+.chat-sheet {
+  max-width: 740px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  padding: 14px 16px 18px;
+  min-height: calc(54dvh - 140px);
+}
+
+.chat-sheet-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   padding-bottom: 10px;
+  margin-bottom: 10px;
   border-bottom: 1px solid var(--border);
 }
 
-.chat-head h2 {
+.chat-sheet-title h2 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.96rem;
 }
 
 .chat-log {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px 2px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
 }
 
 .chat-empty {
   text-align: center;
   color: var(--muted);
-  font-size: 0.82rem;
-  padding: 36px 8px;
+  font-size: 0.84rem;
+  padding: 32px 10px;
 }
 
 .msg-row {
   display: flex;
 }
 
-.msg-row.user {
-  justify-content: flex-end;
-}
-
-.msg-row.pet {
-  justify-content: flex-start;
-}
-
-.msg-row.system {
-  justify-content: center;
-}
+.msg-row.user { justify-content: flex-end; }
+.msg-row.pet { justify-content: flex-start; }
+.msg-row.system { justify-content: center; }
 
 .msg-bubble {
   max-width: 82%;
-  padding: 9px 13px;
-  border-radius: 16px;
-  font-size: 0.86rem;
-  line-height: 1.45;
+  padding: 10px 14px;
+  border-radius: 18px;
+  font-size: 0.9rem;
+  line-height: 1.48;
   word-break: break-word;
 }
 
 .msg-row.user .msg-bubble {
   background: var(--primary);
   color: var(--primary-fg);
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: 5px;
 }
 
 .msg-row.pet .msg-bubble {
   background: var(--bg);
   border: 1px solid var(--border);
   color: var(--text);
-  border-bottom-left-radius: 4px;
+  border-bottom-left-radius: 5px;
 }
 
 .msg-sys {
@@ -733,45 +731,68 @@ button, input, textarea, select {
   border-radius: 999px;
 }
 
+/* ==================== 하단 고정 채팅 입력 바 ==================== */
+.fixed-composer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 35;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.06);
+}
+
+.composer-inner {
+  max-width: 740px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
 .chip-strip {
   display: flex;
   gap: 6px;
   overflow-x: auto;
-  padding: 6px 0 8px;
   white-space: nowrap;
+  padding-bottom: 2px;
+}
+
+.chip-strip::-webkit-scrollbar {
+  display: none;
 }
 
 .quick-chip {
-  border: none;
+  border: 1px solid var(--border);
   background: var(--surface-soft);
   color: var(--text);
   font-size: 0.76rem;
   font-weight: 500;
-  padding: 6px 11px;
+  padding: 5px 11px;
   border-radius: 999px;
   cursor: pointer;
   flex-shrink: 0;
 }
 
 .quick-chip:hover {
-  opacity: 0.85;
+  border-color: var(--primary);
 }
 
 .chat-form {
   display: flex;
   gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
 }
 
 .chat-form input {
   flex: 1;
   min-width: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--bg);
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   outline: none;
 }
 
@@ -842,7 +863,7 @@ button, input, textarea, select {
 
 .toast {
   position: fixed;
-  bottom: 24px;
+  top: 72px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
@@ -850,36 +871,75 @@ button, input, textarea, select {
   color: #ffffff;
   font-size: 0.82rem;
   font-weight: 600;
-  padding: 10px 16px;
+  padding: 9px 16px;
   border-radius: 999px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 }
 
-/* ==================== Pet Animations ==================== */
+/* ==================== 12가지 감정 & 동작 애니메이션 ==================== */
 @keyframes floatSlow {
   0%, 100% { transform: translateY(0px) scale(1, 1); }
   50% { transform: translateY(-6px) scale(0.98, 1.02); }
 }
 @keyframes bounceHappy {
   0%, 100% { transform: translateY(0) scale(1, 1); }
-  30% { transform: translateY(-18px) scale(0.95, 1.07); }
-  60% { transform: translateY(0) scale(1.08, 0.92); }
+  30% { transform: translateY(-18px) scale(0.94, 1.08); }
+  60% { transform: translateY(0) scale(1.09, 0.91); }
+}
+@keyframes excitedSpinJump {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  25% { transform: translateY(-22px) rotate(-10deg) scale(1.06); }
+  50% { transform: translateY(-6px) rotate(10deg) scale(0.96); }
+  75% { transform: translateY(-18px) rotate(-6deg) scale(1.05); }
+}
+@keyframes lovePulse {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.08) rotate(-4deg); }
+  50% { transform: scale(0.98) rotate(4deg); }
+  75% { transform: scale(1.06) rotate(-2deg); }
+}
+@keyframes sadDroop {
+  0%, 100% { transform: translateY(5px) scale(1.02, 0.94) rotate(-2deg); }
+  50% { transform: translateY(8px) scale(1.04, 0.91) rotate(2deg); }
+}
+@keyframes angryShake {
+  0%, 100% { transform: translateX(0) scale(1.04, 0.96); }
+  20% { transform: translateX(-6px) rotate(-4deg) scale(1.06, 0.95); }
+  40% { transform: translateX(6px) rotate(4deg) scale(1.06, 0.95); }
+  60% { transform: translateX(-5px) rotate(-3deg); }
+  80% { transform: translateX(5px) rotate(3deg); }
+}
+@keyframes surprisedHop {
+  0% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-24px) scale(0.9, 1.14); }
+  55% { transform: translateY(0) scale(1.1, 0.9); }
+  80% { transform: translateY(-8px) scale(0.97, 1.04); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes shyWiggle {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-7deg) translateX(-4px); }
+  75% { transform: rotate(7deg) translateX(4px); }
+}
+@keyframes curiousTilt {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  40%, 70% { transform: rotate(11deg) translateY(-4px); }
+}
+@keyframes sleepyNod {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(6px) rotate(5deg) scale(1.02, 0.96); }
 }
 @keyframes munch {
   0%, 100% { transform: scale(1, 1); }
-  25% { transform: scale(1.06, 0.94); }
-  50% { transform: scale(0.96, 1.05); }
-  75% { transform: scale(1.05, 0.95); }
+  25% { transform: scale(1.07, 0.93); }
+  50% { transform: scale(0.95, 1.06); }
+  75% { transform: scale(1.06, 0.94); }
 }
 @keyframes wigglePlay {
   0%, 100% { transform: rotate(0deg) translateY(0); }
-  25% { transform: rotate(-10deg) translateY(-12px); }
-  50% { transform: rotate(10deg) translateY(-4px); }
-  75% { transform: rotate(-6deg) translateY(-10px); }
-}
-@keyframes tiltThink {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(7deg) translateY(-2px); }
+  25% { transform: rotate(-12deg) translateY(-14px); }
+  50% { transform: rotate(12deg) translateY(-4px); }
+  75% { transform: rotate(-8deg) translateY(-12px); }
 }
 @keyframes blinkEye {
   0%, 92%, 100% { transform: scaleY(1); }
@@ -887,27 +947,37 @@ button, input, textarea, select {
 }
 @keyframes particleUp {
   0% { opacity: 0; transform: translateY(8px) scale(0.6); }
-  20% { opacity: 1; transform: translateY(-6px) scale(1.1); }
-  100% { opacity: 0; transform: translateY(-44px) scale(0.85); }
+  20% { opacity: 1; transform: translateY(-6px) scale(1.15); }
+  100% { opacity: 0; transform: translateY(-48px) scale(0.85); }
 }
 @keyframes foodFly {
-  0% { opacity: 0; transform: translate(45px, -35px) scale(1.2); }
-  40% { opacity: 1; transform: translate(15px, -12px) scale(1); }
-  100% { opacity: 0; transform: translate(0px, 8px) scale(0.3); }
+  0% { opacity: 0; transform: translate(55px, -25px) scale(1.2); }
+  40% { opacity: 1; transform: translate(18px, -8px) scale(1); }
+  100% { opacity: 0; transform: translate(0px, 10px) scale(0.3); }
 }
 
-.pet-idle { animation: floatSlow 2.6s ease-in-out infinite; }
-.pet-happy { animation: bounceHappy 0.65s ease-in-out 2; }
-.pet-eating { animation: munch 0.45s ease-in-out 3; }
-.pet-playing { animation: wigglePlay 0.55s ease-in-out 3; }
-.pet-thinking { animation: tiltThink 1.2s ease-in-out infinite; }
+.pet-idle      { animation: floatSlow 2.6s ease-in-out infinite; }
+.pet-happy     { animation: bounceHappy 0.65s ease-in-out 2; }
+.pet-excited   { animation: excitedSpinJump 0.7s ease-in-out 2; }
+.pet-love      { animation: lovePulse 0.8s ease-in-out 3; }
+.pet-sad       { animation: sadDroop 1.6s ease-in-out 2; }
+.pet-angry     { animation: angryShake 0.45s ease-in-out 3; }
+.pet-surprised { animation: surprisedHop 0.75s ease-out 1; }
+.pet-shy       { animation: shyWiggle 0.9s ease-in-out 2; }
+.pet-curious   { animation: curiousTilt 1.5s ease-in-out 2; }
+.pet-sleepy    { animation: sleepyNod 2.2s ease-in-out 2; }
+.pet-hungry    { animation: sadDroop 1.8s ease-in-out 2; }
+.pet-eating    { animation: munch 0.45s ease-in-out 3; }
+.pet-playing   { animation: wigglePlay 0.55s ease-in-out 3; }
+.pet-thinking  { animation: curiousTilt 1.2s ease-in-out infinite; }
+
 .eye-blink { transform-box: fill-box; transform-origin: center; animation: blinkEye 4.2s infinite; }
 
 .particle-anim {
   position: absolute;
   font-size: 1.35rem;
   user-select: none;
-  animation: particleUp 1.1s ease-out forwards;
+  animation: particleUp 1.2s ease-out forwards;
 }
 
 .food-anim {

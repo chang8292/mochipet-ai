@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div id="app" class="app-shell">
+  <div id="app">
 
     <!-- ===================== 1. 시작 / 입양 화면 ===================== -->
     <section id="setup-view" class="setup-wrap hidden">
@@ -21,13 +21,11 @@
           </p>
         </div>
 
-        <!-- 탭 전환: 새 펫 입양 vs 기존 펫 불러오기 -->
         <div class="tab-bar" role="tablist">
           <button id="tab-adopt" type="button" class="tab-btn active" role="tab" aria-selected="true">🐣 새 펫 입양</button>
           <button id="tab-load" type="button" class="tab-btn" role="tab" aria-selected="false">🔗 코드로 불러오기</button>
         </div>
 
-        <!-- 기존 펫 불러오기 패널 -->
         <div id="panel-load" class="panel-stack hidden">
           <div class="field">
             <label for="load-code-input">다른 기기에서 쓰던 펫 코드</label>
@@ -37,7 +35,6 @@
           <button id="load-pet-btn" type="button" class="btn btn-primary btn-full">불러와서 이어 키우기</button>
         </div>
 
-        <!-- 새 펫 입양 패널 -->
         <div id="panel-adopt" class="panel-stack">
           <div class="stage-preview stage-bg pixel-dots">
             <div id="setup-pet-preview" class="pet-sprite pet-idle"></div>
@@ -72,113 +69,112 @@
       </div>
     </section>
 
-    <!-- ===================== 2. 메인 게임 화면 ===================== -->
-    <section id="game-view" class="game-wrap hidden">
-      <!-- 상단 바 -->
-      <header class="card top-bar">
-        <div class="pet-identity">
-          <span id="header-avatar" class="avatar-emoji">🍡</span>
-          <div class="pet-meta">
-            <div class="pet-title-row">
-              <h1 id="pet-name-display">몽실이</h1>
-              <span id="pet-trait-badge" class="trait-pill">애교쟁이</span>
-            </div>
-            <p id="ai-mode-badge" class="sub-status">☁️ 동기화됨 · 데모 모드</p>
-          </div>
-        </div>
+    <!-- ===================== 2. 메인 게임 화면 (채팅 중심 + 고정 몬스터 + 우측 세로 액션바) ===================== -->
+    <section id="game-view" class="game-viewport hidden">
 
-        <div class="top-actions">
-          <button id="copy-link-btn" type="button" class="btn btn-ghost" title="다른 기기에서 열 링크 복사">🔗 링크복사</button>
-          <button id="open-settings-btn" type="button" class="btn btn-ghost">⚙️ 설정</button>
+      <!-- 상단 고정 헤더 -->
+      <header class="fixed-header">
+        <div class="header-inner">
+          <div class="pet-identity">
+            <span id="header-avatar" class="avatar-emoji">🍡</span>
+            <div class="pet-meta">
+              <div class="pet-title-row">
+                <h1 id="pet-name-display">몽실이</h1>
+                <span id="pet-trait-badge" class="trait-pill">애교쟁이</span>
+              </div>
+              <p id="ai-mode-badge" class="sub-status">☁️ 동기화 · 데모 모드</p>
+            </div>
+          </div>
+
+          <!-- 컴팩트 스탯 칩 (공간 절약) -->
+          <div class="mini-stats" aria-label="펫 상태">
+            <span class="mini-stat" title="포만감">🍚 <strong id="stat-hunger-val">80</strong></span>
+            <span class="mini-stat" title="행복도">💖 <strong id="stat-happy-val">80</strong></span>
+            <span class="mini-stat" title="에너지">⚡ <strong id="stat-energy-val">85</strong></span>
+          </div>
+
+          <div class="top-actions">
+            <button id="copy-link-btn" type="button" class="btn btn-ghost" title="다른 기기 연동 링크 복사">🔗</button>
+            <button id="open-settings-btn" type="button" class="btn btn-ghost" title="AI 및 설정">⚙️</button>
+          </div>
         </div>
       </header>
 
-      <!-- 메인 2단 그리드 -->
-      <main class="game-grid">
-        <!-- 왼쪽: 다마고치 스테이지 + 스탯 + 액션 -->
-        <div class="card stage-panel">
-          <div id="pet-stage" class="pet-stage stage-bg pixel-dots">
-            <div class="stage-hud">
-              <span id="mood-pill" class="hud-pill">😊 기분 좋음</span>
-              <span id="room-code-pill" class="hud-pill hud-code">코드: -</span>
-            </div>
-
-            <div class="speech-wrap">
-              <div id="speech-bubble" class="speech-bubble">안녕! 나랑 같이 놀자!</div>
-            </div>
-
-            <div id="particle-layer" class="particle-layer"></div>
-
-            <button id="pet-click-target" type="button" class="pet-touch-btn" aria-label="펫 쓰다듬기">
-              <div id="pet-sprite" class="pet-sprite pet-idle"></div>
-              <div class="pet-shadow"></div>
-            </button>
-          </div>
-
-          <!-- 상태 게이지 -->
-          <div class="stats-grid">
-            <div class="stat-box">
-              <div class="stat-head">
-                <span>🍚 포만감</span>
-                <strong id="stat-hunger-val">80</strong>
-              </div>
-              <div class="bar-track"><div id="stat-hunger-bar" class="bar-fill bar-hunger" style="width:80%"></div></div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-head">
-                <span>💖 행복도</span>
-                <strong id="stat-happy-val">80</strong>
-              </div>
-              <div class="bar-track"><div id="stat-happy-bar" class="bar-fill bar-happy" style="width:80%"></div></div>
-            </div>
-            <div class="stat-box">
-              <div class="stat-head">
-                <span>⚡ 에너지</span>
-                <strong id="stat-energy-val">85</strong>
-              </div>
-              <div class="bar-track"><div id="stat-energy-bar" class="bar-fill bar-energy" style="width:85%"></div></div>
-            </div>
-          </div>
-
-          <!-- 액션 버튼 -->
-          <div class="actions-area">
-            <div class="action-grid">
-              <button id="btn-feed-menu" type="button" class="action-btn">
-                <span class="action-icon">🍙</span>
-                <span>밥주기</span>
-              </button>
-              <button id="btn-play-menu" type="button" class="action-btn">
-                <span class="action-icon">🎾</span>
-                <span>놀아주기</span>
-              </button>
-              <button id="btn-rest" type="button" class="action-btn">
-                <span class="action-icon">🌙</span>
-                <span>잠깐 쉬기</span>
-              </button>
-            </div>
-
-            <div id="action-subtray" class="subtray hidden">
-              <div id="subtray-items" class="subtray-grid"></div>
-            </div>
-          </div>
+      <!-- 고정 몬스터 스테이지 (스크롤해도 화면 중앙에서 20% 위 = top 30% 고정) -->
+      <div id="pet-stage" class="fixed-stage stage-bg pixel-dots">
+        <div class="stage-top-meta">
+          <span id="mood-pill" class="hud-pill">😊 기분 좋음</span>
+          <span id="room-code-pill" class="hud-pill">코드: -</span>
         </div>
 
-        <!-- 오른쪽: AI 대화창 -->
-        <div class="card chat-panel">
-          <div class="chat-head">
-            <div>
-              <h2>💬 펫과 대화하기</h2>
-              <p class="muted-text-xs">성격과 현재 기분에 맞춰 대답하고 클라우드에 저장돼요</p>
+        <!-- 화면 중앙에서 20% 위(top: 30dvh)에 고정되는 몬스터 앵커 -->
+        <div class="monster-anchor">
+          <div class="speech-wrap">
+            <div id="speech-bubble" class="speech-bubble">안녕! 나랑 얘기하자!</div>
+          </div>
+
+          <div id="particle-layer" class="particle-layer"></div>
+
+          <button id="pet-click-target" type="button" class="pet-touch-btn" aria-label="펫 쓰다듬기">
+            <div id="pet-sprite" class="pet-sprite pet-idle"></div>
+            <div class="pet-shadow"></div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 화면 오른쪽 세로 기능 바 (밥주기 / 놀아주기 / 쉬기 / 쓰다듬기) -->
+      <aside class="right-action-dock" aria-label="펫 돌보기 기능">
+        <div class="dock-btn-wrap">
+          <button id="btn-feed-menu" type="button" class="dock-btn" title="밥주기">
+            <span class="dock-icon">🍙</span>
+            <span class="dock-label">밥주기</span>
+          </button>
+          <div id="subtray-feed" class="dock-popout hidden"></div>
+        </div>
+
+        <div class="dock-btn-wrap">
+          <button id="btn-play-menu" type="button" class="dock-btn" title="놀아주기">
+            <span class="dock-icon">🎾</span>
+            <span class="dock-label">놀아주기</span>
+          </button>
+          <div id="subtray-play" class="dock-popout hidden"></div>
+        </div>
+
+        <button id="btn-rest" type="button" class="dock-btn" title="잠깐 쉬기">
+          <span class="dock-icon">🌙</span>
+          <span class="dock-label">쉬기</span>
+        </button>
+
+        <button id="btn-pet-dock" type="button" class="dock-btn" title="쓰다듬기">
+          <span class="dock-icon">✋</span>
+          <span class="dock-label">쓰담</span>
+        </button>
+      </aside>
+
+      <!-- 메인 스크롤 AI 채팅 영역 (페이지 스크롤해도 위 몬스터는 고정!) -->
+      <main class="chat-feed-container">
+        <div class="chat-sheet">
+          <div class="chat-sheet-head">
+            <div class="chat-sheet-title">
+              <h2>💬 AI 대화</h2>
+              <span class="muted-text-xs">대화에 따라 몬스터 표정과 동작이 달라져요</span>
             </div>
             <button id="clear-chat-btn" type="button" class="btn-link">대화 비우기</button>
           </div>
 
           <div id="chat-log" class="chat-log"></div>
+        </div>
+      </main>
 
+      <!-- 하단 고정 채팅 입력창 -->
+      <footer class="fixed-composer">
+        <div class="composer-inner">
           <div class="chip-strip">
             <button type="button" class="quick-chip">오늘 기분 어때?</button>
-            <button type="button" class="quick-chip">배고파?</button>
-            <button type="button" class="quick-chip">사랑해!</button>
+            <button type="button" class="quick-chip">나 오늘 좀 슬퍼...</button>
+            <button type="button" class="quick-chip">사랑해! 최고야</button>
+            <button type="button" class="quick-chip">헐 대박 깜짝 소식!</button>
+            <button type="button" class="quick-chip">너 바보야 흥</button>
             <button type="button" class="quick-chip">심심해 뭐할까?</button>
           </div>
 
@@ -187,7 +183,7 @@
             <button id="chat-send-btn" type="submit" class="btn btn-primary">전송</button>
           </form>
         </div>
-      </main>
+      </footer>
     </section>
 
     <!-- ===================== 3. 설정 모달 ===================== -->
@@ -232,7 +228,6 @@
       </div>
     </div>
 
-    <!-- 토스트 알림 -->
     <div id="toast" class="toast hidden"></div>
   </div>
 
