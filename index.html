@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>모찌펫 — AI 다마고치</title>
+  <meta name="description" content="성격을 직접 정해 대화하고 밥주고 놀아주는 클라우드 동기화 AI 다마고치 웹 게임" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+
+    <!-- ===================== 1. 시작 / 입양 화면 ===================== -->
+    <section id="setup-view" class="setup-wrap hidden">
+      <div class="card setup-card">
+        <div class="setup-header">
+          <span class="pill-badge">🥚 클라우드 AI 다마고치</span>
+          <h1>나만의 모찌펫 키우기</h1>
+          <p class="muted-text">
+            펫 코드를 공유하면 스마트폰·태블릿·PC 어디서든 같은 펫을 이어 키울 수 있어요.
+          </p>
+        </div>
+
+        <!-- 탭 전환: 새 펫 입양 vs 기존 펫 불러오기 -->
+        <div class="tab-bar" role="tablist">
+          <button id="tab-adopt" type="button" class="tab-btn active" role="tab" aria-selected="true">🐣 새 펫 입양</button>
+          <button id="tab-load" type="button" class="tab-btn" role="tab" aria-selected="false">🔗 코드로 불러오기</button>
+        </div>
+
+        <!-- 기존 펫 불러오기 패널 -->
+        <div id="panel-load" class="panel-stack hidden">
+          <div class="field">
+            <label for="load-code-input">다른 기기에서 쓰던 펫 코드</label>
+            <input id="load-code-input" type="text" maxlength="32" placeholder="예: seojin, 서진이펫" autocomplete="off" />
+          </div>
+          <p id="load-error" class="error-text hidden"></p>
+          <button id="load-pet-btn" type="button" class="btn btn-primary btn-full">불러와서 이어 키우기</button>
+        </div>
+
+        <!-- 새 펫 입양 패널 -->
+        <div id="panel-adopt" class="panel-stack">
+          <div class="stage-preview stage-bg pixel-dots">
+            <div id="setup-pet-preview" class="pet-sprite pet-idle"></div>
+          </div>
+
+          <div id="appearance-picker" class="appearance-grid"></div>
+
+          <div class="two-col">
+            <div class="field">
+              <label for="setup-name">펫 이름</label>
+              <input id="setup-name" type="text" maxlength="16" value="몽실이" placeholder="예: 몽실이, 두부" />
+            </div>
+            <div class="field">
+              <label for="setup-code">기기 연동 코드</label>
+              <input id="setup-code" type="text" maxlength="32" placeholder="예: seojin-pet" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>성격 고르기</label>
+            <div id="personality-presets" class="preset-grid"></div>
+          </div>
+
+          <div class="field">
+            <label for="setup-personality-text">상세 성격 / 말투 (자유롭게 수정 가능)</label>
+            <textarea id="setup-personality-text" rows="2"></textarea>
+          </div>
+
+          <p id="adopt-error" class="error-text hidden"></p>
+          <button id="start-btn" type="button" class="btn btn-primary btn-full">알 깨고 만나기 🐣</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 2. 메인 게임 화면 ===================== -->
+    <section id="game-view" class="game-wrap hidden">
+      <!-- 상단 바 -->
+      <header class="card top-bar">
+        <div class="pet-identity">
+          <span id="header-avatar" class="avatar-emoji">🍡</span>
+          <div class="pet-meta">
+            <div class="pet-title-row">
+              <h1 id="pet-name-display">몽실이</h1>
+              <span id="pet-trait-badge" class="trait-pill">애교쟁이</span>
+            </div>
+            <p id="ai-mode-badge" class="sub-status">☁️ 동기화됨 · 데모 모드</p>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button id="copy-link-btn" type="button" class="btn btn-ghost" title="다른 기기에서 열 링크 복사">🔗 링크복사</button>
+          <button id="open-settings-btn" type="button" class="btn btn-ghost">⚙️ 설정</button>
+        </div>
+      </header>
+
+      <!-- 메인 2단 그리드 -->
+      <main class="game-grid">
+        <!-- 왼쪽: 다마고치 스테이지 + 스탯 + 액션 -->
+        <div class="card stage-panel">
+          <div id="pet-stage" class="pet-stage stage-bg pixel-dots">
+            <div class="stage-hud">
+              <span id="mood-pill" class="hud-pill">😊 기분 좋음</span>
+              <span id="room-code-pill" class="hud-pill hud-code">코드: -</span>
+            </div>
+
+            <div class="speech-wrap">
+              <div id="speech-bubble" class="speech-bubble">안녕! 나랑 같이 놀자!</div>
+            </div>
+
+            <div id="particle-layer" class="particle-layer"></div>
+
+            <button id="pet-click-target" type="button" class="pet-touch-btn" aria-label="펫 쓰다듬기">
+              <div id="pet-sprite" class="pet-sprite pet-idle"></div>
+              <div class="pet-shadow"></div>
+            </button>
+          </div>
+
+          <!-- 상태 게이지 -->
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-head">
+                <span>🍚 포만감</span>
+                <strong id="stat-hunger-val">80</strong>
+              </div>
+              <div class="bar-track"><div id="stat-hunger-bar" class="bar-fill bar-hunger" style="width:80%"></div></div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-head">
+                <span>💖 행복도</span>
+                <strong id="stat-happy-val">80</strong>
+              </div>
+              <div class="bar-track"><div id="stat-happy-bar" class="bar-fill bar-happy" style="width:80%"></div></div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-head">
+                <span>⚡ 에너지</span>
+                <strong id="stat-energy-val">85</strong>
+              </div>
+              <div class="bar-track"><div id="stat-energy-bar" class="bar-fill bar-energy" style="width:85%"></div></div>
+            </div>
+          </div>
+
+          <!-- 액션 버튼 -->
+          <div class="actions-area">
+            <div class="action-grid">
+              <button id="btn-feed-menu" type="button" class="action-btn">
+                <span class="action-icon">🍙</span>
+                <span>밥주기</span>
+              </button>
+              <button id="btn-play-menu" type="button" class="action-btn">
+                <span class="action-icon">🎾</span>
+                <span>놀아주기</span>
+              </button>
+              <button id="btn-rest" type="button" class="action-btn">
+                <span class="action-icon">🌙</span>
+                <span>잠깐 쉬기</span>
+              </button>
+            </div>
+
+            <div id="action-subtray" class="subtray hidden">
+              <div id="subtray-items" class="subtray-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 오른쪽: AI 대화창 -->
+        <div class="card chat-panel">
+          <div class="chat-head">
+            <div>
+              <h2>💬 펫과 대화하기</h2>
+              <p class="muted-text-xs">성격과 현재 기분에 맞춰 대답하고 클라우드에 저장돼요</p>
+            </div>
+            <button id="clear-chat-btn" type="button" class="btn-link">대화 비우기</button>
+          </div>
+
+          <div id="chat-log" class="chat-log"></div>
+
+          <div class="chip-strip">
+            <button type="button" class="quick-chip">오늘 기분 어때?</button>
+            <button type="button" class="quick-chip">배고파?</button>
+            <button type="button" class="quick-chip">사랑해!</button>
+            <button type="button" class="quick-chip">심심해 뭐할까?</button>
+          </div>
+
+          <form id="chat-form" class="chat-form">
+            <input id="chat-input" type="text" autocomplete="off" maxlength="300" placeholder="펫에게 말을 걸어보세요..." />
+            <button id="chat-send-btn" type="submit" class="btn btn-primary">전송</button>
+          </form>
+        </div>
+      </main>
+    </section>
+
+    <!-- ===================== 3. 설정 모달 ===================== -->
+    <div id="settings-modal" class="modal-backdrop hidden">
+      <div class="card modal-box">
+        <div class="modal-head">
+          <h2>⚙️ AI 연결 및 펫 설정</h2>
+          <button id="close-settings-btn" type="button" class="btn-icon" aria-label="닫기">✕</button>
+        </div>
+
+        <div class="modal-section">
+          <div class="section-row">
+            <strong>✨ Gemini AI 연결</strong>
+            <span id="modal-ai-status" class="pill-badge">데모 모드</span>
+          </div>
+          <p class="muted-text-xs">
+            무료 Google AI Studio 키를 아래에 넣거나 Supabase 시크릿(<code>GEMINI_API_KEY</code>)에 등록하면 가장 가벼운 <strong>Gemini 3.5 Flash-Lite</strong>로 실제 AI 대화가 작동합니다.
+          </p>
+          <div class="field">
+            <label for="settings-api-key">개인 Gemini API Key (선택)</label>
+            <input id="settings-api-key" type="password" placeholder="AIzaSy... (비워두면 서버키/데모모드 사용)" />
+          </div>
+          <div class="field">
+            <label for="settings-model">모델 선택</label>
+            <select id="settings-model">
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (추천 · 최신 초경량)</option>
+              <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (경량)</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (구버전 경량)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="settings-personality">현재 펫 성격 프롬프트 (모든 기기 동기화)</label>
+          <textarea id="settings-personality" rows="3"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button id="switch-pet-btn" type="button" class="btn btn-danger-outline">다른 펫 / 새 입양</button>
+          <button id="save-settings-btn" type="button" class="btn btn-primary">저장하기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 토스트 알림 -->
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
