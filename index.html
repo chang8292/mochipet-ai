@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>도트 검사키우기 — AI RPG</title>
-  <meta name="description" content="성격을 정해 AI와 대화하며 검술 수련을 하는 도트 풍 검사키우기 웹 게임" />
+  <title>도트 검사키우기 — 시즌1 AI RPG</title>
+  <meta name="description" content="리니지M 스타일 스탯과 환영의 숲 벨트스크롤 자동전투, 타이밍 공격을 즐기는 도트 AI 검사키우기" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
     <section id="setup-view" class="setup-wrap hidden">
       <div class="pixel-card setup-card">
         <div class="setup-header">
-          <span class="pixel-badge">⚔️ PIXEL AI RPG</span>
+          <span class="pixel-badge">⚔️ SEASON 1 · MAX Lv.60</span>
           <h1>도트 검사키우기</h1>
           <p class="muted-text">
             나만의 도트 검사를 만들고 성격을 정해주세요. 코드를 공유하면 어떤 기기에서든 이어 키울 수 있어요!
@@ -37,7 +37,7 @@
 
         <div id="panel-adopt" class="panel-stack">
           <div class="stage-preview training-bg-img">
-            <img id="setup-sprite-img" src="./assets/sword_crimson.png" alt="검사 미리보기" class="pixel-art setup-sprite-img pet-idle" />
+            <img id="setup-sprite-img" src="./assets/sword_crimson_shy1.png" alt="검사 미리보기" class="pixel-art setup-sprite-img" />
           </div>
 
           <div id="appearance-picker" class="appearance-grid"></div>
@@ -69,60 +69,117 @@
       </div>
     </section>
 
-    <!-- ===================== 2. 메인 게임 화면 (상단 50% 도트 수련장 / 하단 50% 고정 AI 채팅창) ===================== -->
+    <!-- ===================== 2. 메인 게임 화면 (상단 50% 수련장/던전 / 하단 50% 고정 AI 채팅창) ===================== -->
     <section id="game-view" class="split-shell hidden">
 
-      <!-- 상단 50%: 나노바나나 도트 검술 수련장 -->
+      <!-- 상단 50%: 도트 검술 수련장 / 환영의 숲 벨트스크롤 던전 -->
       <div id="pet-stage" class="playground-half">
-        <!-- 배경 레이어 (휴식 시 야간 필터 적용) -->
+        <!-- 배경 레이어 (수련장 vs 환영의 숲 벨트스크롤) -->
         <div id="stage-backdrop" class="stage-backdrop training-bg-img"></div>
+        <div id="forest-backdrop" class="forest-backdrop hidden">
+          <div class="forest-trees-far"></div>
+          <div class="forest-trees-near"></div>
+          <div class="forest-ground"></div>
+        </div>
 
         <!-- 상단 오버레이 헤더 -->
         <header class="overlay-header">
           <div class="header-inner">
             <div class="pet-identity">
-              <img id="header-avatar-img" src="./assets/sword_crimson.png" alt="" class="header-avatar-img pixel-art" />
+              <img id="header-avatar-img" src="./assets/sword_crimson_shy1.png" alt="" class="header-avatar-img pixel-art" />
               <div class="pet-meta">
                 <div class="pet-title-row">
                   <h1 id="pet-name-display">칸나</h1>
                   <span id="sword-lv-badge" class="lv-pill">Lv.1</span>
-                  <span id="pet-trait-badge" class="trait-pill">열혈 수련생</span>
+                  <span id="stat-pt-dot" class="stat-dot hidden" title="분배 가능한 스탯 포인트 있음">UP!</span>
                 </div>
-                <p id="ai-mode-badge" class="sub-status">☁️ 동기화 · 데모 모드</p>
+                <div class="hp-mp-bars">
+                  <div class="mini-bar-wrap" title="체력 (HP)">
+                    <span class="bar-lbl">HP</span>
+                    <div class="mini-bar"><div id="hp-bar-fill" class="mini-bar-fill fill-hp" style="width:100%"></div></div>
+                    <span id="hp-bar-text" class="bar-num">136/136</span>
+                  </div>
+                  <div class="mini-bar-wrap" title="내공 (MP)">
+                    <span class="bar-lbl">MP</span>
+                    <div class="mini-bar"><div id="mp-bar-fill" class="mini-bar-fill fill-mp" style="width:100%"></div></div>
+                    <span id="mp-bar-text" class="bar-num">60/60</span>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="mini-stats" aria-label="검사 상태">
-              <span class="mini-stat" title="포만감">🍖 <strong id="stat-hunger-val">80</strong></span>
-              <span class="mini-stat" title="사기">💖 <strong id="stat-happy-val">80</strong></span>
-              <span class="mini-stat" title="기력">⚡ <strong id="stat-energy-val">85</strong></span>
+            <div class="mini-stats" aria-label="보유 재화">
+              <span class="mini-stat" title="골드">💰 <strong id="stat-gold-val">50</strong></span>
+              <span class="mini-stat" title="고기">🥩 <strong id="stat-meat-val">3</strong></span>
+              <span class="mini-stat" title="땔감">🪵 <strong id="stat-wood-val">2</strong></span>
             </div>
 
             <div class="top-actions">
-              <button id="copy-link-btn" type="button" class="pixel-btn pixel-btn-ghost" title="다른 기기 연동 링크 복사">🔗</button>
+              <button id="open-rpg-btn" type="button" class="pixel-btn pixel-btn-ghost" title="스탯 · 가방 · 상점">📊</button>
+              <button id="copy-link-btn" type="button" class="pixel-btn pixel-btn-ghost" title="기기 연동 링크 복사">🔗</button>
               <button id="open-settings-btn" type="button" class="pixel-btn pixel-btn-ghost" title="AI 및 설정">⚙️</button>
             </div>
           </div>
         </header>
 
-        <!-- 상태 뱃지 & 코드 -->
+        <!-- 상태 뱃지 & 던전 HUD -->
         <div class="stage-hud-row">
-          <span id="mood-pill" class="hud-pill">⚔️ 수련 준비 완료</span>
-          <span id="room-code-pill" class="hud-pill">CODE: -</span>
+          <span id="mood-pill" class="hud-pill">⚔️ 수련 대기</span>
+          <div class="hud-right-group">
+            <span id="dungeon-progress-pill" class="hud-pill hud-dungeon hidden">🌲 1단계 · 1/5</span>
+            <button id="btn-retreat-dungeon" type="button" class="hud-btn-retreat hidden">🚪 철수</button>
+            <span id="room-code-pill" class="hud-pill">CODE: -</span>
+          </div>
         </div>
 
-        <!-- 클릭하면 검사가 달려가 베는 도트 허수아비 -->
+        <!-- 수련장용 클릭 허수아비 -->
         <button id="training-dummy" type="button" class="dummy-btn" title="허수아비 베기 수련" aria-label="허수아비 공격">
           <img id="dummy-img" src="./assets/prop_dummy.png" alt="수련용 허수아비" class="pixel-art dummy-img" />
         </button>
 
+        <!-- 던전용 몬스터 액터 -->
+        <div id="monster-actor" class="monster-actor hidden">
+          <div class="monster-hud">
+            <span id="monster-name-label" class="monster-name">Lv.2 숲토끼</span>
+            <div class="monster-hp-track"><div id="monster-hp-fill" class="monster-hp-fill" style="width:100%"></div></div>
+          </div>
+          <div id="monster-sprite-box" class="monster-sprite-box"></div>
+        </div>
+
+        <!-- 공격 타이밍 게이지 (전투 공격 직전에 등장!) -->
+        <div id="timing-bar-wrap" class="timing-bar-wrap hidden">
+          <div class="timing-head">
+            <span class="timing-title">⚔️ 공격 타이밍! 황금 구간 클릭!</span>
+            <span id="timing-result-badge" class="timing-result"></span>
+          </div>
+          <div class="timing-track">
+            <div class="timing-zone-good"></div>
+            <div class="timing-zone-perfect"></div>
+            <div id="timing-cursor" class="timing-cursor" style="left: 0%"></div>
+          </div>
+          <button id="btn-timing-strike" type="button" class="pixel-btn pixel-btn-primary timing-strike-btn">⚡ 지금 베기!</button>
+        </div>
+
+        <!-- 던전 1구간(5웨이브) 클리어 선택 오버레이 -->
+        <div id="dungeon-clear-overlay" class="dungeon-clear-overlay hidden">
+          <div class="pixel-card clear-card">
+            <h3 id="clear-title">🌲 환영의 숲 1단계 클리어!</h3>
+            <p id="clear-loot-summary" class="clear-loot"></p>
+            <div class="clear-actions">
+              <button id="btn-clear-camp" type="button" class="pixel-btn pixel-btn-ghost">🏕️ 돌아가기</button>
+              <button id="btn-clear-repeat" type="button" class="pixel-btn pixel-btn-ghost">🔁 한 번 더</button>
+              <button id="btn-clear-next" type="button" class="pixel-btn pixel-btn-primary">🌲 다음 단계</button>
+            </div>
+          </div>
+        </div>
+
         <!-- 데미지/탭 리플 레이어 -->
         <div id="tap-ripple-layer" class="tap-ripple-layer"></div>
 
-        <!-- 움직이는 도트 검사 + 따라다니는 말풍선 + 이모트 버블 -->
+        <!-- 움직이는 도트 검사 + 말풍선 + 이모트 버블 -->
         <div id="pet-mover" class="pet-mover" style="left: 44%;">
           <div class="speech-wrap">
-            <div id="speech-bubble" class="speech-bubble">사부님! 허수아비를 눌러 수련해 봐요!</div>
+            <div id="speech-bubble" class="speech-bubble">사부님! 환영의 숲에 사냥 가볼까요?</div>
           </div>
 
           <div id="emote-bubble" class="emote-bubble hidden">✨</div>
@@ -130,8 +187,7 @@
 
           <button id="pet-click-target" type="button" class="pet-touch-btn" aria-label="검사 격려하기">
             <div id="pet-sprite-wrap" class="pet-sprite-wrap pet-idle">
-              <img id="pet-sprite-img" src="./assets/sword_crimson.png" alt="내 검사" class="pixel-art pet-img" />
-              <!-- 검기 슬래시 이펙트 -->
+              <img id="pet-sprite-img" src="./assets/sword_crimson_shy1.png" alt="내 검사" class="pixel-art pet-img" />
               <svg id="slash-fx" class="slash-fx hidden" viewBox="0 0 100 100">
                 <path d="M18 78 Q58 18 90 22 Q55 44 36 86 Z" fill="#ffffff" stroke="#74c0fc" stroke-width="3"/>
               </svg>
@@ -141,7 +197,15 @@
         </div>
 
         <!-- 화면 오른쪽 세로 도트 기능 바 -->
-        <aside class="right-action-dock" aria-label="검사 수련 기능">
+        <aside id="right-action-dock" class="right-action-dock" aria-label="검사 기능">
+          <div class="dock-btn-wrap">
+            <button id="btn-dungeon-menu" type="button" class="dock-btn dock-btn-forest" title="환영의 숲 던전">
+              <span class="dock-icon">🌲</span>
+              <span class="dock-label">던전</span>
+            </button>
+            <div id="subtray-dungeon" class="dock-popout dock-popout-col hidden"></div>
+          </div>
+
           <div class="dock-btn-wrap">
             <button id="btn-train-menu" type="button" class="dock-btn" title="검술 수련">
               <span class="dock-icon">⚔️</span>
@@ -151,21 +215,16 @@
           </div>
 
           <div class="dock-btn-wrap">
-            <button id="btn-feed-menu" type="button" class="dock-btn" title="식사">
+            <button id="btn-feed-menu" type="button" class="dock-btn" title="식사 (고기/포션)">
               <span class="dock-icon">🍖</span>
               <span class="dock-label">식사</span>
             </button>
             <div id="subtray-feed" class="dock-popout hidden"></div>
           </div>
 
-          <button id="btn-rest" type="button" class="dock-btn" title="모닥불 휴식">
+          <button id="btn-rest" type="button" class="dock-btn" title="모닥불 휴식 (땔감 사용 시 빠른 회복)">
             <span class="dock-icon">🔥</span>
             <span class="dock-label">휴식</span>
-          </button>
-
-          <button id="btn-pet-dock" type="button" class="dock-btn" title="격려하기">
-            <span class="dock-icon">👏</span>
-            <span class="dock-label">격려</span>
           </button>
 
           <div class="dock-btn-wrap">
@@ -178,17 +237,17 @@
         </aside>
       </div>
 
-      <!-- 하단 50%: 고정 AI 채팅창 (내부만 스크롤) -->
+      <!-- 하단 50%: 고정 AI 채팅창 -->
       <main class="chat-half">
         <div class="chat-container">
           <div class="chat-head">
             <div class="chat-head-left">
               <h2>💬 검사와 대화</h2>
-              <span class="muted-text-xs">대화에 따라 위 검사의 감정·동작이 바뀌어요</span>
+              <span id="pet-trait-badge" class="trait-pill">열혈 수련생</span>
             </div>
             <div class="chat-head-right">
               <span class="mobile-mini-stats">
-                🍖<b id="m-hunger">80</b> 💖<b id="m-happy">80</b> ⚡<b id="m-energy">85</b>
+                💰<b id="m-gold">50</b> 🥩<b id="m-meat">3</b> 🪵<b id="m-wood">2</b>
               </span>
               <button id="clear-chat-btn" type="button" class="btn-link">비우기</button>
             </div>
@@ -198,12 +257,11 @@
 
           <div class="chat-composer">
             <div class="chip-strip">
-              <button type="button" class="quick-chip">오늘 컨디션 어때?</button>
+              <button type="button" class="quick-chip">환영의 숲 갈 준비 됐어?</button>
               <button type="button" class="quick-chip">나 오늘 좀 슬퍼...</button>
               <button type="button" class="quick-chip">멋져! 최고야!</button>
-              <button type="button" class="quick-chip">헐 드래곤이 나타났대!</button>
-              <button type="button" class="quick-chip">너 좀 약한 것 같은데?</button>
               <button type="button" class="quick-chip">배고프지 않아?</button>
+              <button type="button" class="quick-chip">너 좀 약한 것 같은데?</button>
             </div>
 
             <form id="chat-form" class="chat-form">
@@ -215,7 +273,117 @@
       </main>
     </section>
 
-    <!-- ===================== 3. 설정 모달 ===================== -->
+    <!-- ===================== 3. 스탯 · 가방 · 상점 모달 ===================== -->
+    <div id="rpg-modal" class="modal-backdrop hidden">
+      <div class="pixel-card modal-box">
+        <div class="modal-head">
+          <h2>📊 검사 정보 & 🎒 가방·상점</h2>
+          <button id="close-rpg-btn" type="button" class="btn-icon" aria-label="닫기">✕</button>
+        </div>
+
+        <div class="tab-bar">
+          <button id="rpg-tab-stats" type="button" class="tab-btn active">📊 스탯 (Lv.60 만렙)</button>
+          <button id="rpg-tab-shop" type="button" class="tab-btn">🎒 가방 · 상점</button>
+        </div>
+
+        <!-- 스탯 탭 -->
+        <div id="rpg-panel-stats" class="panel-stack">
+          <div class="stat-summary-box">
+            <div class="stat-row-line">
+              <span>레벨 (시즌1 만렙 60)</span>
+              <strong id="m-stat-lv">Lv.1 / 60</strong>
+            </div>
+            <div class="exp-track"><div id="m-exp-fill" class="exp-fill" style="width:0%"></div></div>
+            <div class="stat-row-line muted-text-xs">
+              <span>경험치 (EXP)</span>
+              <span id="m-stat-exp">0 / 60</span>
+            </div>
+          </div>
+
+          <div class="stat-alloc-box">
+            <div class="stat-row-line">
+              <strong>잔여 스탯 포인트</strong>
+              <span id="m-stat-points" class="lv-pill">0 P</span>
+            </div>
+            <div class="alloc-grid">
+              <div class="alloc-item">
+                <div>
+                  <span class="alloc-name">💪 힘 (STR)</span>
+                  <strong id="m-stat-str" class="alloc-val">12</strong>
+                </div>
+                <button id="btn-add-str" type="button" class="pixel-btn pixel-btn-primary btn-xs">+1</button>
+              </div>
+              <div class="alloc-item">
+                <div>
+                  <span class="alloc-name">🏃 민첩 (DEX)</span>
+                  <strong id="m-stat-dex" class="alloc-val">10</strong>
+                </div>
+                <button id="btn-add-dex" type="button" class="pixel-btn pixel-btn-primary btn-xs">+1</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="derived-grid">
+            <div class="derived-item"><span>❤️ 최대 체력</span><strong id="m-stat-hp">136</strong></div>
+            <div class="derived-item"><span>💙 최대 내공</span><strong id="m-stat-mp">60</strong></div>
+            <div class="derived-item"><span>⚔️ 근거리 대미지</span><strong id="m-stat-atk">12~21</strong></div>
+            <div class="derived-item"><span>🎯 명중 (HIT)</span><strong id="m-stat-hit">23</strong></div>
+            <div class="derived-item"><span>🛡️ 회피 / 방어</span><strong id="m-stat-def">11 / 3</strong></div>
+            <div class="derived-item"><span>💥 치명타율</span><strong id="m-stat-crit">12%</strong></div>
+          </div>
+        </div>
+
+        <!-- 가방 & 상점 탭 -->
+        <div id="rpg-panel-shop" class="panel-stack hidden">
+          <div class="gold-banner">
+            <span>보유 골드 (아데나)</span>
+            <strong>💰 <span id="shop-gold">50</span> G</strong>
+          </div>
+
+          <div class="inv-grid">
+            <div class="inv-card"><span>🥩 고기</span><strong id="inv-meat">3개</strong></div>
+            <div class="inv-card"><span>🧶 가죽</span><strong id="inv-leather">0개</strong></div>
+            <div class="inv-card"><span>🪵 땔감</span><strong id="inv-wood">2개</strong></div>
+            <div class="inv-card"><span>🧪 포션</span><strong id="inv-potion">1개</strong></div>
+          </div>
+
+          <div class="shop-section">
+            <strong class="shop-title">💵 전리품 판매 (재화 마련)</strong>
+            <div class="shop-row">
+              <span>🧶 가죽 판매 (+18G)</span>
+              <div class="shop-btns">
+                <button id="btn-sell-leather" type="button" class="pixel-btn pixel-btn-ghost btn-xs">1개 팔기</button>
+                <button id="btn-sell-leather-all" type="button" class="pixel-btn pixel-btn-primary btn-xs">전부 팔기</button>
+              </div>
+            </div>
+            <div class="shop-row">
+              <span>🥩 고기 판매 (+12G)</span>
+              <div class="shop-btns">
+                <button id="btn-sell-meat" type="button" class="pixel-btn pixel-btn-ghost btn-xs">1개 팔기</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="shop-section">
+            <strong class="shop-title">🛒 생필품 구매</strong>
+            <div class="shop-row">
+              <span>🥩 고기 (포만감+35, HP+25)</span>
+              <button id="btn-buy-meat" type="button" class="pixel-btn pixel-btn-primary btn-xs">20G 구매</button>
+            </div>
+            <div class="shop-row">
+              <span>🪵 땔감 (휴식 2배 고속 회복)</span>
+              <button id="btn-buy-wood" type="button" class="pixel-btn pixel-btn-primary btn-xs">15G 구매</button>
+            </div>
+            <div class="shop-row">
+              <span>🧪 회복포션 (HP+65, MP+30)</span>
+              <button id="btn-buy-potion" type="button" class="pixel-btn pixel-btn-primary btn-xs">35G 구매</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================== 4. AI·설정 모달 ===================== -->
     <div id="settings-modal" class="modal-backdrop hidden">
       <div class="pixel-card modal-box">
         <div class="modal-head">
@@ -260,6 +428,7 @@
     <div id="toast" class="toast hidden"></div>
   </div>
 
+  <script src="./rpg-data.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
