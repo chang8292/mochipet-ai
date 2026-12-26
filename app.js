@@ -7,12 +7,12 @@ const LOCAL_ROOM_KEY = 'mochipet_room_code';
 const LOCAL_AI_KEY = 'mochipet_gemini_key';
 const LOCAL_MODEL_KEY = 'mochipet_gemini_model';
 
-// ==================== 상수 (도트 검사키우기) ====================
+// ==================== 상수 (나노바나나 도트 검사키우기) ====================
 const SWORD_CLASSES = [
-  { id: 'crimson', label: '홍련 검사', icon: '⚔️' },
-  { id: 'azure',   label: '청풍 기사', icon: '🗡️' },
-  { id: 'golden',  label: '황금 성검사', icon: '🛡️' },
-  { id: 'shadow',  label: '흑야 검사', icon: '🌙' },
+  { id: 'crimson', label: '홍련 검사', img: './assets/sword_crimson.png' },
+  { id: 'azure',   label: '청풍 기사', img: './assets/sword_azure.png' },
+  { id: 'golden',  label: '황금 성검사', img: './assets/sword_golden.png' },
+  { id: 'shadow',  label: '흑야 검사', img: './assets/sword_shadow.png' },
 ];
 
 const PERSONALITY_PRESETS = [
@@ -55,17 +55,17 @@ const FOODS = [
 ];
 
 const EMOTION_META = {
-  happy:     { label: '😊 기분 좋음', emoji: '✨', count: 4, duration: 2800 },
-  excited:   { label: '🤩 기세 등등!', emoji: '⚔️', count: 5, duration: 3000 },
-  love:      { label: '💕 사부님 최고', emoji: '💖', count: 5, duration: 3000 },
-  sad:       { label: '😢 슬퍼해요', emoji: '💧', count: 4, duration: 3400 },
-  angry:     { label: '😤 발끈함!', emoji: '💢', count: 4, duration: 3000 },
-  surprised: { label: '😲 깜짝 놀람!', emoji: '❗', count: 4, duration: 2600 },
-  shy:       { label: '🌸 부끄러워요', emoji: '🌸', count: 5, duration: 3000 },
-  curious:   { label: '🤔 궁금해요', emoji: '❓', count: 4, duration: 3000 },
-  sleepy:    { label: '😴 졸려요', emoji: '💤', count: 4, duration: 3200 },
-  hungry:    { label: '🤤 배고파요', emoji: '🍖', count: 3, duration: 3000 },
-  idle:      { label: '⚔️ 수련 대기', emoji: '', count: 0, duration: 0 },
+  happy:     { label: '😊 기분 좋음', emote: '😊', emoji: '✨', count: 4, duration: 2800 },
+  excited:   { label: '🤩 기세 등등!', emote: '🤩', emoji: '⚔️', count: 5, duration: 3000 },
+  love:      { label: '💕 사부님 최고', emote: '💕', emoji: '💖', count: 5, duration: 3000 },
+  sad:       { label: '😢 슬퍼해요', emote: '💧', emoji: '💧', count: 4, duration: 3400 },
+  angry:     { label: '😤 발끈함!', emote: '💢', emoji: '💢', count: 4, duration: 3000 },
+  surprised: { label: '😲 깜짝 놀람!', emote: '❗', emoji: '❗', count: 4, duration: 2600 },
+  shy:       { label: '🌸 부끄러워요', emote: '🌸', emoji: '🌸', count: 5, duration: 3000 },
+  curious:   { label: '🤔 궁금해요', emote: '❓', emoji: '❓', count: 3, duration: 3000 },
+  sleepy:    { label: '😴 졸려요', emote: '💤', emoji: '💤', count: 4, duration: 3200 },
+  hungry:    { label: '🤤 배고파요', emote: '🍖', emoji: '🍖', count: 3, duration: 3000 },
+  idle:      { label: '⚔️ 수련 대기', emote: '', emoji: '', count: 0, duration: 0 },
 };
 
 // ==================== 앱 상태 ====================
@@ -86,19 +86,21 @@ let isBusy = false;
 let resetExprTimer = null;
 let toastTimer = null;
 
-// 수련장 이동 & 도트 애니메이션 프레임
+// 수련장 이동 상태
 let petX = 44;
 let facingRight = true;
 let isWalking = false;
 let walkStopTimer = null;
 let roamInterval = null;
-let animFrame = 0;
 
 function getClientApiKey() { return localStorage.getItem(LOCAL_AI_KEY) || ''; }
 function getSelectedModel() { return localStorage.getItem(LOCAL_MODEL_KEY) || 'gemini-3.5-flash-lite'; }
 function normalizeCode(code) { return String(code || '').trim().toLowerCase(); }
 function clamp(v, min = 0, max = 100) { return Math.max(min, Math.min(max, Math.round(v))); }
-function resolveClassId(ap) { return SWORD_PALETTES[ap] ? ap : 'crimson'; }
+
+function getClassObj(ap) {
+  return SWORD_CLASSES.find(c => c.id === ap) || SWORD_CLASSES[0];
+}
 
 function getSwordStats(pet) {
   const meta = (pet && typeof pet.metadata === 'object' && pet.metadata) ? pet.metadata : {};
@@ -116,36 +118,22 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
 }
 
-// ==================== 도트 스프라이트 루프 ====================
-function redrawSprites() {
-  animFrame = (animFrame + 1) % 24;
-
-  // 셋업 미리보기
-  const setupCanvas = document.getElementById('setup-sprite-canvas');
-  if (setupCanvas && !document.getElementById('setup-view').classList.contains('hidden')) {
-    drawSwordsmanPixelArt(setupCanvas, setupDraft.appearance, 'idle', animFrame);
+// ==================== 스프라이트 방향 & 모션 ====================
+function syncSpriteVisual() {
+  const img = document.getElementById('pet-sprite-img');
+  const wrap = document.getElementById('pet-sprite-wrap');
+  if (!img || !wrap || !currentPet) return;
+  const cls = getClassObj(currentPet.appearance);
+  if (!img.src.endsWith(cls.img.replace('./', ''))) {
+    img.src = cls.img;
   }
-
-  // 메인 게임 검사
-  const petCanvas = document.getElementById('pet-sprite-canvas');
-  if (petCanvas && currentPet && !document.getElementById('game-view').classList.contains('hidden')) {
-    const drawExpr = isWalking ? 'walk' : currentExpression;
-    drawSwordsmanPixelArt(petCanvas, resolveClassId(currentPet.appearance), drawExpr, animFrame);
-    // 기본 스프라이트가 왼쪽(검)을 향하므로 오른쪽 이동 시 좌우 반전
-    petCanvas.classList.toggle('flip-x', facingRight);
-  }
+  // 원본 스프라이트가 왼쪽을 바라보므로 오른쪽 이동 시 좌우 반전
+  img.classList.toggle('flip-x', facingRight);
+  wrap.className = `pet-sprite-wrap pet-${isWalking ? 'walk' : currentExpression}`;
 }
 
-setInterval(redrawSprites, 220);
-
-function drawDummyState(hit = false) {
-  const c = document.getElementById('dummy-canvas');
-  if (c) drawPixelDummy(c, hit);
-}
-
-// ==================== 수련장 자유 이동 & 허수아비 베기 ====================
 function movePetTo(targetPercent, showWalk = true) {
-  const clamped = Math.max(18, Math.min(72, targetPercent));
+  const clamped = Math.max(18, Math.min(70, targetPercent));
   const mover = document.getElementById('pet-mover');
   if (!mover) return;
 
@@ -158,12 +146,14 @@ function movePetTo(targetPercent, showWalk = true) {
 
   if (showWalk && dist > 3) {
     isWalking = true;
-    redrawSprites();
+    syncSpriteVisual();
     clearTimeout(walkStopTimer);
     walkStopTimer = setTimeout(() => {
       isWalking = false;
-      redrawSprites();
+      syncSpriteVisual();
     }, 900);
+  } else {
+    syncSpriteVisual();
   }
 }
 
@@ -172,10 +162,10 @@ function startPlaygroundRoaming() {
   roamInterval = setInterval(() => {
     if (!currentPet || isBusy || currentExpression !== 'idle') return;
     if (Math.random() < 0.5) {
-      const nextX = 22 + Math.random() * 44;
+      const nextX = 22 + Math.random() * 42;
       movePetTo(nextX, true);
     }
-  }, 5500);
+  }, 5600);
 }
 
 function spawnTapRipple(clientX, clientY) {
@@ -198,32 +188,32 @@ function spawnDamagePop(dmg, isCrit = false) {
   el.className = 'dmg-pop' + (isCrit ? ' crit' : '');
   el.textContent = isCrit ? `CRIT ${dmg}!` : `${dmg}!`;
   el.style.left = (69 + Math.random() * 7) + '%';
-  el.style.bottom = '34%';
+  el.style.bottom = '36%';
   layer.appendChild(el);
   setTimeout(() => el.remove(), 950);
 }
 
 function triggerDummySlashVisual() {
-  // 허수아비 바로 왼쪽(58%)으로 이동해서 오른쪽을 바라보며 베기!
-  movePetTo(58, true);
+  movePetTo(57, true);
   setTimeout(() => {
     facingRight = true;
     isWalking = false;
     setPetExpression('slash', 950);
 
+    const slashFx = document.getElementById('slash-fx');
+    slashFx.classList.remove('hidden');
+    setTimeout(() => slashFx.classList.add('hidden'), 360);
+
     const dummyBtn = document.getElementById('training-dummy');
-    drawDummyState(true);
     dummyBtn.classList.remove('hit');
     void dummyBtn.offsetWidth;
     dummyBtn.classList.add('hit');
 
     const { swordLv } = getSwordStats(currentPet);
     const isCrit = Math.random() < 0.3;
-    const dmg = Math.round((8 + swordLv * 4 + Math.random() * 6) * (isCrit ? 1.8 : 1));
+    const dmg = Math.round((10 + swordLv * 5 + Math.random() * 6) * (isCrit ? 1.8 : 1));
     spawnDamagePop(dmg, isCrit);
-    spawnParticles(isCrit ? '💥' : '✨', 3);
-
-    setTimeout(() => drawDummyState(false), 180);
+    spawnParticles(isCrit ? '💥' : '✨', 4);
   }, 380);
 }
 
@@ -337,18 +327,26 @@ async function callPetAI(userMessage, actionType = 'chat', actionDetail = '') {
   return data;
 }
 
-// ==================== 표정 & 파티클 ====================
+// ==================== 표정 & 이모트 버블 & 파티클 ====================
 function setPetExpression(expr, durationMs = 0) {
   clearTimeout(resetExprTimer);
   currentExpression = expr;
-  const wrap = document.getElementById('pet-sprite-wrap');
-  if (wrap) wrap.className = `pet-sprite-wrap pet-${expr}`;
-  redrawSprites();
+  syncSpriteVisual();
 
   const moodPill = document.getElementById('mood-pill');
-  if (EMOTION_META[expr] && expr !== 'idle') {
-    moodPill.textContent = EMOTION_META[expr].label;
+  const emoteEl = document.getElementById('emote-bubble');
+  const meta = EMOTION_META[expr];
+
+  if (meta && expr !== 'idle') {
+    moodPill.textContent = meta.label;
+    if (meta.emote) {
+      emoteEl.textContent = meta.emote;
+      emoteEl.classList.remove('hidden');
+    } else {
+      emoteEl.classList.add('hidden');
+    }
   } else {
+    emoteEl.classList.add('hidden');
     updateBaseMoodPill();
   }
 
@@ -390,7 +388,8 @@ function renderSetupView() {
   document.getElementById('setup-view').classList.remove('hidden');
   document.getElementById('game-view').classList.add('hidden');
 
-  redrawSprites();
+  const cls = getClassObj(setupDraft.appearance);
+  document.getElementById('setup-sprite-img').src = cls.img;
 
   const codeInput = document.getElementById('setup-code');
   if (!codeInput.value) {
@@ -400,7 +399,7 @@ function renderSetupView() {
   const apWrap = document.getElementById('appearance-picker');
   apWrap.innerHTML = SWORD_CLASSES.map(a => `
     <button type="button" data-ap="${a.id}" class="ap-btn ${setupDraft.appearance === a.id ? 'selected' : ''}">
-      <span style="font-size:1.15rem">${a.icon}</span>
+      <img src="${a.img}" alt="${a.label}" class="pixel-art ap-thumb" />
       <span>${a.label}</span>
     </button>
   `).join('');
@@ -470,13 +469,12 @@ function renderGameView() {
   document.getElementById('setup-view').classList.add('hidden');
   document.getElementById('game-view').classList.remove('hidden');
 
-  const cls = SWORD_CLASSES.find(x => x.id === resolveClassId(currentPet.appearance)) || SWORD_CLASSES[0];
-  document.getElementById('header-avatar').textContent = cls.icon;
+  const cls = getClassObj(currentPet.appearance);
+  document.getElementById('header-avatar-img').src = cls.img;
   document.getElementById('pet-name-display').textContent = currentPet.name;
   document.getElementById('pet-trait-badge').textContent = currentPet.trait_label || '커스텀 성격';
   document.getElementById('room-code-pill').textContent = `CODE: ${currentPet.room_code}`;
 
-  drawDummyState(false);
   updateAiBadge();
   updateStatsUI();
   setPetExpression(currentExpression, 0);
@@ -676,10 +674,9 @@ async function handleRest() {
   closeAllDockMenus();
   isBusy = true;
 
-  movePetTo(22, true);
-  const stage = document.getElementById('pet-stage');
-  stage.classList.remove('training-bg');
-  stage.classList.add('training-bg-night');
+  movePetTo(20, true);
+  const backdrop = document.getElementById('stage-backdrop');
+  backdrop.classList.add('night');
 
   currentPet.energy = clamp(currentPet.energy + 32);
   currentPet.hunger = clamp(currentPet.hunger - 5);
@@ -694,16 +691,14 @@ async function handleRest() {
   try {
     const res = await callPetAI('', 'rest', '');
     setTimeout(async () => {
-      stage.classList.remove('training-bg-night');
-      stage.classList.add('training-bg');
+      backdrop.classList.remove('night');
       setSpeechBubble(res.reply);
       playEmotionReaction(res.emotion || 'happy');
       await appendAndSyncMessage('pet', res.reply);
       isBusy = false;
     }, 900);
   } catch (e) {
-    stage.classList.remove('training-bg-night');
-    stage.classList.add('training-bg');
+    backdrop.classList.remove('night');
     isBusy = false;
   }
 }
@@ -880,7 +875,6 @@ document.getElementById('start-btn').addEventListener('click', async () => {
   }
 });
 
-// 수련장 바닥 탭 → 검사가 걸어감
 document.getElementById('pet-stage').addEventListener('click', (e) => {
   if (
     e.target.closest('.overlay-header') ||
@@ -895,7 +889,6 @@ document.getElementById('pet-stage').addEventListener('click', (e) => {
   movePetTo(percentX, true);
 });
 
-// 허수아비 클릭 → 바로 달려가 검술 베기!
 document.getElementById('training-dummy').addEventListener('click', (e) => {
   e.stopPropagation();
   closeAllDockMenus();
