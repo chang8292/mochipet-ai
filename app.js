@@ -23,7 +23,7 @@ const SWORD_CLASSES = [
         './assets/sword_crimson_shy1.png',
         './assets/sword_crimson_shy3.png',
       ],
-      walk:   ['./assets/sword_crimson_walk1.png'],
+      walk:   ['./assets/sword_crimson_walk1.png', './assets/sword_crimson_walk2.png'],
       talk:   ['./assets/sword_crimson_talk.png'],
       happy:  ['./assets/sword_crimson_happy.png'],
       sad:    ['./assets/sword_crimson_sad.png'],
@@ -221,7 +221,10 @@ setInterval(() => {
     }
   }
   if (!currentPet || document.getElementById('game-view').classList.contains('hidden')) return;
-  if (!isWalking && currentExpression === 'idle' && loopCounter % 2 === 0) {
+  if (isWalking) {
+    frameTick += 1;
+    syncSpriteVisual();
+  } else if (currentExpression === 'idle' && loopCounter % 2 === 0) {
     frameTick += 1;
     syncSpriteVisual();
   }
