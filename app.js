@@ -23,7 +23,12 @@ const SWORD_CLASSES = [
         './assets/sword_crimson_shy1.png',
         './assets/sword_crimson_shy3.png',
       ],
-      walk:   ['./assets/sword_crimson_walk1.png', './assets/sword_crimson_walk2.png'],
+      walk: [
+        './assets/sword_crimson_walk1.png',
+        './assets/sword_crimson_walk_mid.png',
+        './assets/sword_crimson_walk2.png',
+        './assets/sword_crimson_walk_mid.png',
+      ],
       talk:   ['./assets/sword_crimson_talk.png'],
       happy:  ['./assets/sword_crimson_happy.png'],
       sad:    ['./assets/sword_crimson_sad.png'],
@@ -41,12 +46,19 @@ const SWORD_CLASSES = [
 ];
 
 (function preloadSprites() {
-  const urls = new Set();
+  const urls = new Set([
+    './assets/prop_dummy.png',
+    './assets/bg_forest.jpg',
+    './assets/mon_rabbit.png',
+    './assets/mon_deer.png',
+    './assets/mon_boar.png',
+    './assets/mon_wolf.png',
+    './assets/mon_tiger.png',
+  ]);
   SWORD_CLASSES.forEach(c => {
     urls.add(c.img);
     if (c.poses) Object.values(c.poses).flat().forEach(u => urls.add(u));
   });
-  urls.add('./assets/prop_dummy.png');
   urls.forEach(u => { const i = new Image(); i.src = u; });
 })();
 
