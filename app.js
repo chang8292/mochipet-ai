@@ -709,9 +709,15 @@ function handleMonsterDefeated() {
   setSpeechBubble(`${m.name} 처치! (${dropTags.join(' · ')})`);
 
   const cfg = FOREST_STAGES.find(s => s.stage === dungeon.stage) || FOREST_STAGES[0];
+  clearAttackTimers();
   if (dungeon.wave < cfg.waves) {
+    setPetExpression('happy', 1000);
+    spawnParticles('✨', 4);
     dungeon.wave += 1;
-    addDungeonTimer(() => runDungeonWave(), 1050);
+    addDungeonTimer(() => {
+      setPetExpression('idle', 0);
+      runDungeonWave();
+    }, 1050);
   } else {
     // 5구간 완주! 클리어 선택 팝업
     if (dungeon.stage < 4 && rpg.unlockedStage <= dungeon.stage) {
