@@ -24,13 +24,13 @@ const SWORD_CLASSES = [
         './assets/sword_crimson_shy1.png',
         './assets/sword_crimson_shy3.png',
       ],
-      // 이동 시 걷기 프레임 사이클
-      walk:   ['./assets/sword_crimson_walk1.png', './assets/sword_crimson_shy1.png'],
-      // 대화 프레임 사이클
-      talk:   ['./assets/sword_crimson_talk.png', './assets/sword_crimson_shy1.png'],
-      // 기쁨 프레임 사이클
-      happy:  ['./assets/sword_crimson_happy.png', './assets/sword_crimson_talk.png'],
-      // 슬픔
+      // 이동 시 걷기 (아이들 돌려쓰기 제거 — 반대발 프레임은 나노바나나 한도 해제 후 추가)
+      walk:   ['./assets/sword_crimson_walk1.png'],
+      // 대화 전용 포즈
+      talk:   ['./assets/sword_crimson_talk.png'],
+      // 기쁨 전용 포즈
+      happy:  ['./assets/sword_crimson_happy.png'],
+      // 슬픔 전용 포즈
       sad:    ['./assets/sword_crimson_sad.png'],
       // 3프레임 공격 콤보 (들어올리기 -> 검기 베기 -> 전투 자세)
       attack: [
@@ -38,7 +38,7 @@ const SWORD_CLASSES = [
         './assets/sword_crimson_attack.png',
         './assets/sword_crimson.png',
       ],
-      // 피격
+      // 피격 전용 포즈
       hit:    ['./assets/sword_crimson_hit.png'],
     },
   },
