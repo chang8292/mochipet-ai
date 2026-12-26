@@ -7,18 +7,38 @@ const LOCAL_ROOM_KEY = 'mochipet_room_code';
 const LOCAL_AI_KEY = 'mochipet_gemini_key';
 const LOCAL_MODEL_KEY = 'mochipet_gemini_model';
 
-// ==================== 상수 (나노바나나 멀티모션 도트 검사키우기) ====================
+// ==================== 상수 (나노바나나 순수 프레임 도트 검사키우기) ====================
 const SWORD_CLASSES = [
   {
     id: 'crimson',
     label: '홍련 검사',
-    img: './assets/sword_crimson.png',
+    img: './assets/sword_crimson_shy1.png',
     poses: {
-      idle:   ['./assets/sword_crimson.png', './assets/sword_crimson_idle2.png'],
-      talk:   ['./assets/sword_crimson_talk.png', './assets/sword_crimson.png'],
-      happy:  ['./assets/sword_crimson_happy.png'],
+      // 정면 수줍은 아이들 (칼을 등에 차고 팔꿈치 잡기 + 자연스러운 눈 깜빡임)
+      idle:   [
+        './assets/sword_crimson_shy1.png',
+        './assets/sword_crimson_shy1.png',
+        './assets/sword_crimson_shy1.png',
+        './assets/sword_crimson_shy1.png',
+        './assets/sword_crimson_shy1.png',
+        './assets/sword_crimson_shy1.png',
+        './assets/sword_crimson_shy3.png',
+      ],
+      // 이동 시 걷기 프레임 사이클
+      walk:   ['./assets/sword_crimson_walk1.png', './assets/sword_crimson_shy1.png'],
+      // 대화 프레임 사이클
+      talk:   ['./assets/sword_crimson_talk.png', './assets/sword_crimson_shy1.png'],
+      // 기쁨 프레임 사이클
+      happy:  ['./assets/sword_crimson_happy.png', './assets/sword_crimson_talk.png'],
+      // 슬픔
       sad:    ['./assets/sword_crimson_sad.png'],
-      attack: ['./assets/sword_crimson_attack.png'],
+      // 3프레임 공격 콤보 (들어올리기 -> 검기 베기 -> 전투 자세)
+      attack: [
+        './assets/sword_crimson_windup.png',
+        './assets/sword_crimson_attack.png',
+        './assets/sword_crimson.png',
+      ],
+      // 피격
       hit:    ['./assets/sword_crimson_hit.png'],
     },
   },
@@ -79,6 +99,7 @@ const FOODS = [
 
 const MOTION_PREVIEWS = [
   { id: 'idle',   icon: '🧍', name: '아이들' },
+  { id: 'walk',   icon: '🚶', name: '걷기' },
   { id: 'talk',   icon: '💬', name: '대화' },
   { id: 'happy',  icon: '😆', name: '기쁨' },
   { id: 'sad',    icon: '😢', name: '슬픔' },
@@ -93,7 +114,7 @@ const EMOTION_META = {
   sad:       { label: '😢 슬퍼해요', emote: '💧', emoji: '💧', count: 4, duration: 3400, poseKey: 'sad' },
   angry:     { label: '😤 발끈함!', emote: '💢', emoji: '💢', count: 4, duration: 2800, poseKey: 'hit' },
   surprised: { label: '😲 깜짝 놀람!', emote: '❗', emoji: '❗', count: 4, duration: 2600, poseKey: 'hit' },
-  shy:       { label: '🌸 부끄러워요', emote: '🌸', emoji: '🌸', count: 5, duration: 3000, poseKey: 'talk' },
+  shy:       { label: '🌸 부끄러워요', emote: '🌸', emoji: '🌸', count: 5, duration: 3000, poseKey: 'idle' },
   curious:   { label: '🤔 궁금해요', emote: '❓', emoji: '❓', count: 3, duration: 2600, poseKey: 'talk' },
   sleepy:    { label: '😴 졸려요', emote: '💤', emoji: '💤', count: 4, duration: 3200, poseKey: 'sad' },
   hungry:    { label: '🤤 배고파요', emote: '🍖', emoji: '🍖', count: 3, duration: 3000, poseKey: 'sad' },
@@ -102,6 +123,7 @@ const EMOTION_META = {
   slash:     { label: '⚔️ 검술 공격!', emote: '⚔️', emoji: '✨', count: 4, duration: 950, poseKey: 'attack' },
   hit:       { label: '💥 피격!', emote: '💥', emoji: '💢', count: 3, duration: 1100, poseKey: 'hit' },
   eating:    { label: '🍖 식사 중', emote: '😋', emoji: '✨', count: 3, duration: 1500, poseKey: 'happy' },
+  walk:      { label: '🚶 이동 중', emote: '', emoji: '', count: 0, duration: 0, poseKey: 'walk' },
   idle:      { label: '⚔️ 수련 대기', emote: '', emoji: '', count: 0, duration: 0, poseKey: 'idle' },
 };
 
@@ -123,14 +145,16 @@ let isBusy = false;
 let resetExprTimer = null;
 let toastTimer = null;
 let talkStepTimer = null;
+let attackFrameTimers = [];
 
-// 수련장 이동 & 멀티프레임 상태
+// 수련장 이동 & 순수 프레임 엔진 상태
 let petX = 44;
-let facingRight = true;
+let facingRight = false; // 정면/좌향 기본
 let isWalking = false;
 let walkStopTimer = null;
 let roamInterval = null;
 let frameTick = 0;
+let forcedFrameIndex = null;
 
 function getClientApiKey() { return localStorage.getItem(LOCAL_AI_KEY) || ''; }
 function getSelectedModel() { return localStorage.getItem(LOCAL_MODEL_KEY) || 'gemini-3.5-flash-lite'; }
@@ -154,13 +178,16 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
 }
 
-// ==================== 멀티프레임 도트 스프라이트 엔진 ====================
+// ==================== 순수 프레임 기반 도트 스프라이트 엔진 ====================
 function resolveSpriteUrl(cls, expr, tick) {
   if (!cls.poses) return cls.img;
   const meta = EMOTION_META[expr] || EMOTION_META.idle;
   const key = meta.poseKey || 'idle';
   const frames = cls.poses[key] || cls.poses.idle;
   if (!frames || !frames.length) return cls.img;
+  if (forcedFrameIndex !== null && key === 'attack') {
+    return frames[Math.min(forcedFrameIndex, frames.length - 1)];
+  }
   return frames[tick % frames.length];
 }
 
@@ -170,39 +197,57 @@ function syncSpriteVisual() {
   if (!img || !wrap || !currentPet) return;
 
   const cls = getClassObj(currentPet.appearance);
-  const targetSrc = resolveSpriteUrl(cls, isWalking ? 'idle' : currentExpression, frameTick);
-  if (!img.getAttribute('data-src') || img.getAttribute('data-src') !== targetSrc) {
+  const activeExpr = isWalking ? 'walk' : currentExpression;
+  const targetSrc = resolveSpriteUrl(cls, activeExpr, frameTick);
+  if (img.getAttribute('data-src') !== targetSrc) {
     img.src = targetSrc;
     img.setAttribute('data-src', targetSrc);
   }
 
-  // 원본 스프라이트가 왼쪽을 향하므로 오른쪽 이동 시 좌우 반전
-  img.classList.toggle('flip-x', facingRight);
-  wrap.className = `pet-sprite-wrap pet-${isWalking ? 'walk' : currentExpression}`;
+  // 정면 수줍은 아이들 상태일 때는 반전하지 않고 정면 유지, 걷기/공격 시에만 방향 반전
+  const shouldFlip = (activeExpr === 'walk' || activeExpr === 'attack' || activeExpr === 'slash') && facingRight;
+  img.classList.toggle('flip-x', shouldFlip);
+  wrap.className = `pet-sprite-wrap pet-${activeExpr}`;
 }
 
-// 아이들 호흡 2프레임 + 대화 입모양 2프레임 루프
+// 빠르고 자연스러운 순수 도트 프레임 루프 (200ms 단위)
+let loopCounter = 0;
 setInterval(() => {
-  frameTick += 1;
+  loopCounter += 1;
 
-  // 셋업 미리보기 호흡
+  // 셋업 미리보기 눈 깜빡임
   const setupImg = document.getElementById('setup-sprite-img');
   if (setupImg && !document.getElementById('setup-view').classList.contains('hidden')) {
-    const cls = getClassObj(setupDraft.appearance);
-    const src = resolveSpriteUrl(cls, 'idle', frameTick);
-    if (setupImg.getAttribute('data-src') !== src) {
-      setupImg.src = src;
-      setupImg.setAttribute('data-src', src);
+    if (loopCounter % 2 === 0) {
+      const cls = getClassObj(setupDraft.appearance);
+      const src = resolveSpriteUrl(cls, 'idle', Math.floor(loopCounter / 2));
+      if (setupImg.getAttribute('data-src') !== src) {
+        setupImg.src = src;
+        setupImg.setAttribute('data-src', src);
+      }
     }
   }
 
-  // 메인 게임 아이들/대화 프레임 전환
-  if (currentPet && !document.getElementById('game-view').classList.contains('hidden')) {
-    if (currentExpression === 'idle' || currentExpression === 'talk') {
+  if (!currentPet || document.getElementById('game-view').classList.contains('hidden')) return;
+
+  if (isWalking) {
+    // 걷기: 200ms마다 발걸음 프레임 전환
+    frameTick += 1;
+    syncSpriteVisual();
+  } else if (currentExpression === 'talk' || currentExpression === 'happy' || currentExpression === 'excited' || currentExpression === 'love') {
+    // 대화/기쁨: 400ms마다 프레임 전환
+    if (loopCounter % 2 === 0) {
+      frameTick += 1;
+      syncSpriteVisual();
+    }
+  } else if (currentExpression === 'idle') {
+    // 정면 수줍은 아이들: 400ms 단위 틱으로 자연스러운 눈 깜빡임
+    if (loopCounter % 2 === 0) {
+      frameTick += 1;
       syncSpriteVisual();
     }
   }
-}, 480);
+}, 200);
 
 function movePetTo(targetPercent, showWalk = true) {
   const clamped = Math.max(18, Math.min(70, targetPercent));
@@ -214,16 +259,22 @@ function movePetTo(targetPercent, showWalk = true) {
     facingRight = clamped > petX;
   }
   petX = clamped;
+
+  // 거리에 비례한 일정 속도 이동 (로봇처럼 튕기지 않고 자연스러운 걷기 속도)
+  const durationMs = Math.max(350, Math.min(1300, Math.round(dist * 24)));
+  mover.style.transition = `left ${durationMs}ms linear`;
   mover.style.left = petX + '%';
 
-  if (showWalk && dist > 3) {
+  if (showWalk && dist > 2.5) {
     isWalking = true;
+    frameTick = 0;
     syncSpriteVisual();
     clearTimeout(walkStopTimer);
     walkStopTimer = setTimeout(() => {
       isWalking = false;
+      frameTick = 0;
       syncSpriteVisual();
-    }, 900);
+    }, durationMs);
   } else {
     syncSpriteVisual();
   }
@@ -237,7 +288,7 @@ function startPlaygroundRoaming() {
       const nextX = 22 + Math.random() * 42;
       movePetTo(nextX, true);
     }
-  }, 5600);
+  }, 6000);
 }
 
 function spawnTapRipple(clientX, clientY) {
@@ -265,41 +316,67 @@ function spawnDamagePop(dmg, isCrit = false, leftPct = 71) {
   setTimeout(() => el.remove(), 950);
 }
 
+function clearAttackTimers() {
+  attackFrameTimers.forEach(t => clearTimeout(t));
+  attackFrameTimers = [];
+  forcedFrameIndex = null;
+}
+
+// 3프레임 공격 콤보 (들어올리기 -> 검기 베기 -> 마무리 자세 -> 정면 아이들)
 function triggerDummySlashVisual(includeCounterHit = false) {
+  clearAttackTimers();
+  const dist = Math.abs(57 - petX);
+  const walkMs = dist > 2.5 ? Math.max(350, Math.min(1100, Math.round(dist * 24))) : 60;
   movePetTo(57, true);
-  setTimeout(() => {
+
+  attackFrameTimers.push(setTimeout(() => {
     facingRight = true;
     isWalking = false;
-    setPetExpression('attack', 950);
 
-    // 전용 공격 스프라이트가 없는 클래스만 보조 SVG 슬래시 표시
-    const cls = getClassObj(currentPet.appearance);
-    if (!cls.poses?.attack) {
-      const slashFx = document.getElementById('slash-fx');
-      slashFx.classList.remove('hidden');
-      setTimeout(() => slashFx.classList.add('hidden'), 360);
-    }
+    // Frame 0: 검 들어올리기 (windup)
+    forcedFrameIndex = 0;
+    setPetExpression('attack', 1100);
 
-    const dummyBtn = document.getElementById('training-dummy');
-    dummyBtn.classList.remove('hit');
-    void dummyBtn.offsetWidth;
-    dummyBtn.classList.add('hit');
+    // Frame 1: 검기 일섬 (attack slash) + 허수아비 피격!
+    attackFrameTimers.push(setTimeout(() => {
+      forcedFrameIndex = 1;
+      syncSpriteVisual();
 
-    const { swordLv } = getSwordStats(currentPet);
-    const isCrit = Math.random() < 0.3;
-    const dmg = Math.round((10 + swordLv * 5 + Math.random() * 6) * (isCrit ? 1.8 : 1));
-    spawnDamagePop(dmg, isCrit, 72);
-    spawnParticles(isCrit ? '💥' : '✨', 4);
+      const cls = getClassObj(currentPet.appearance);
+      if (!cls.poses?.attack) {
+        const slashFx = document.getElementById('slash-fx');
+        slashFx.classList.remove('hidden');
+        setTimeout(() => slashFx.classList.add('hidden'), 360);
+      }
+
+      const dummyBtn = document.getElementById('training-dummy');
+      dummyBtn.classList.remove('hit');
+      void dummyBtn.offsetWidth;
+      dummyBtn.classList.add('hit');
+
+      const { swordLv } = getSwordStats(currentPet);
+      const isCrit = Math.random() < 0.3;
+      const dmg = Math.round((10 + swordLv * 5 + Math.random() * 6) * (isCrit ? 1.8 : 1));
+      spawnDamagePop(dmg, isCrit, 72);
+      spawnParticles(isCrit ? '💥' : '✨', 4);
+    }, 220));
+
+    // Frame 2: 베기 후 자세 유지 (guard)
+    attackFrameTimers.push(setTimeout(() => {
+      forcedFrameIndex = 2;
+      syncSpriteVisual();
+    }, 620));
 
     // 실전 대련 시 반격 피격 모션 연출!
     if (includeCounterHit) {
-      setTimeout(() => {
+      attackFrameTimers.push(setTimeout(() => {
+        forcedFrameIndex = null;
         setPetExpression('hit', 1000);
         spawnDamagePop('-7!', true, petX);
         spawnParticles('💥', 3);
-      }, 650);
+      }, 900));
     }
-  }, 380);
+  }, walkMs));
 }
 
 // ==================== Supabase REST 헬퍼 ====================
@@ -673,15 +750,19 @@ function handleMotionPreview(motion) {
   if (!currentPet) return;
   clearTimeout(talkStepTimer);
   const lines = {
-    idle:   '준비 자세! 숨 고르는 중이에요 ⚔️',
+    idle:   '수줍은 정면 대기 자세예요... ⚔️',
+    walk:   '수련장을 걸어 다녀 볼게요! 🚶',
     talk:   '사부님, 오늘 어떤 이야기를 나눠볼까요? 💬',
     happy:  '야호!! 너무 기분 좋아요! ✨',
     sad:    '으앙... 갑자기 마음이 촉촉해졌어요 💧',
-    attack: '하압!! 필살 검기 일섬!! ⚔️',
+    attack: '하압!! 필살 3단 검기 일섬!! ⚔️',
     hit:    '으악!! 방금 제대로 맞았어요! 💥',
   };
   setSpeechBubble(lines[motion.id] || '모션 테스트!');
-  if (motion.id === 'attack') {
+  if (motion.id === 'walk') {
+    const dest = petX > 45 ? 24 : 62;
+    movePetTo(dest, true);
+  } else if (motion.id === 'attack') {
     triggerDummySlashVisual(false);
   } else if (motion.id === 'hit') {
     setPetExpression('hit', 1400);
