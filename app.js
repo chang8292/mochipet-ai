@@ -199,7 +199,9 @@ function syncSpriteVisual() {
     img.setAttribute('data-src', targetSrc);
   }
 
-  const shouldFlip = (activeExpr === 'walk' || activeExpr === 'attack' || activeExpr === 'slash') && facingRight;
+  const shouldFlip =
+    activeExpr === 'hit' ||
+    ((activeExpr === 'walk' || activeExpr === 'attack' || activeExpr === 'slash') && facingRight);
   img.classList.toggle('flip-x', shouldFlip);
   wrap.className = `pet-sprite-wrap pet-${activeExpr}`;
 }
