@@ -24,9 +24,9 @@ const SWORD_CLASSES = [
         './assets/sword_crimson_shy3.png',
       ],
       walk: [
-        './assets/sword_crimson_walk1.png',
+        './assets/sword_crimson_walk_arm_a.png',
         './assets/sword_crimson_walk_mid.png',
-        './assets/sword_crimson_walk2.png',
+        './assets/sword_crimson_walk1.png',
         './assets/sword_crimson_walk_mid.png',
       ],
       talk:   ['./assets/sword_crimson_talk.png'],
