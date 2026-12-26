@@ -816,6 +816,16 @@ button, input, textarea, select { font: inherit; color: inherit; }
   0%, 100% { transform: scale(1, 1); }
   50% { transform: scale(1.06, 0.94); }
 }
+@keyframes hitKnockback {
+  0% { transform: translateX(0) rotate(0deg); filter: brightness(2.4); }
+  25% { transform: translateX(-16px) translateY(-8px) rotate(-8deg); filter: brightness(1.8); }
+  55% { transform: translateX(-10px) translateY(0) rotate(-4deg); filter: brightness(1); }
+  100% { transform: translateX(0) rotate(0deg); filter: brightness(1); }
+}
+@keyframes talkBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
 @keyframes particleUp {
   0% { opacity: 0; transform: translateY(6px) scale(0.7); }
   20% { opacity: 1; transform: translateY(-6px) scale(1.1); }
@@ -824,8 +834,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 .pet-idle                { animation: idleBreath 2.2s ease-in-out infinite; }
 .pet-walk                { animation: walkBounce 0.34s ease-in-out infinite; }
+.pet-talk                { animation: talkBob 0.36s ease-in-out infinite; }
 .pet-happy, .pet-excited { animation: bounceHappy 0.55s ease-in-out 2; }
-.pet-slash, .pet-playing { animation: slashLunge 0.42s ease-out 2; }
+.pet-slash, .pet-attack, .pet-playing { animation: slashLunge 0.42s ease-out 1; }
+.pet-hit                 { animation: hitKnockback 0.52s ease-out 1; }
 .pet-sad, .pet-hungry    { animation: sadDroop 1.5s ease-in-out 2; }
 .pet-angry               { animation: angryShake 0.3s ease-in-out 3; }
 .pet-surprised           { animation: surprisedHop 0.6s ease-out 1; }

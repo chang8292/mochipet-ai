@@ -7,13 +7,36 @@ const LOCAL_ROOM_KEY = 'mochipet_room_code';
 const LOCAL_AI_KEY = 'mochipet_gemini_key';
 const LOCAL_MODEL_KEY = 'mochipet_gemini_model';
 
-// ==================== 상수 (나노바나나 도트 검사키우기) ====================
+// ==================== 상수 (나노바나나 멀티모션 도트 검사키우기) ====================
 const SWORD_CLASSES = [
-  { id: 'crimson', label: '홍련 검사', img: './assets/sword_crimson.png' },
-  { id: 'azure',   label: '청풍 기사', img: './assets/sword_azure.png' },
-  { id: 'golden',  label: '황금 성검사', img: './assets/sword_golden.png' },
-  { id: 'shadow',  label: '흑야 검사', img: './assets/sword_shadow.png' },
+  {
+    id: 'crimson',
+    label: '홍련 검사',
+    img: './assets/sword_crimson.png',
+    poses: {
+      idle:   ['./assets/sword_crimson.png', './assets/sword_crimson_idle2.png'],
+      talk:   ['./assets/sword_crimson_talk.png', './assets/sword_crimson.png'],
+      happy:  ['./assets/sword_crimson_happy.png'],
+      sad:    ['./assets/sword_crimson_sad.png'],
+      attack: ['./assets/sword_crimson_attack.png'],
+      hit:    ['./assets/sword_crimson_hit.png'],
+    },
+  },
+  { id: 'azure',  label: '청풍 기사',  img: './assets/sword_azure.png' },
+  { id: 'golden', label: '황금 성검사', img: './assets/sword_golden.png' },
+  { id: 'shadow', label: '흑야 검사',  img: './assets/sword_shadow.png' },
 ];
+
+// 모든 멀티프레임 스프라이트 사전 로드 (깜빡임 방지)
+(function preloadSprites() {
+  const urls = new Set();
+  SWORD_CLASSES.forEach(c => {
+    urls.add(c.img);
+    if (c.poses) Object.values(c.poses).flat().forEach(u => urls.add(u));
+  });
+  urls.add('./assets/prop_dummy.png');
+  urls.forEach(u => { const i = new Image(); i.src = u; });
+})();
 
 const PERSONALITY_PRESETS = [
   {
@@ -44,8 +67,8 @@ const PERSONALITY_PRESETS = [
 
 const TRAINS = [
   { id: 'dummy', icon: '⚔️', name: '허수아비 베기', exp: 25, happy: 10, energy: -14, hunger: -8 },
-  { id: 'aura',  icon: '⚡', name: '검기 연습',     exp: 35, happy: 14, energy: -18, hunger: -10 },
-  { id: 'dash',  icon: '💨', name: '보법 단련',     exp: 20, happy: 12, energy: -12, hunger: -7 },
+  { id: 'spar',  icon: '🥊', name: '실전 대련',     exp: 40, happy: 15, energy: -18, hunger: -10 },
+  { id: 'aura',  icon: '⚡', name: '검기 연습',     exp: 35, happy: 14, energy: -16, hunger: -9 },
 ];
 
 const FOODS = [
@@ -54,18 +77,32 @@ const FOODS = [
   { id: 'potion',  icon: '🧪', name: '회복포션', hunger: 14, happy: 10, energy: 22 },
 ];
 
+const MOTION_PREVIEWS = [
+  { id: 'idle',   icon: '🧍', name: '아이들' },
+  { id: 'talk',   icon: '💬', name: '대화' },
+  { id: 'happy',  icon: '😆', name: '기쁨' },
+  { id: 'sad',    icon: '😢', name: '슬픔' },
+  { id: 'attack', icon: '⚔️', name: '공격' },
+  { id: 'hit',    icon: '💥', name: '피격' },
+];
+
 const EMOTION_META = {
-  happy:     { label: '😊 기분 좋음', emote: '😊', emoji: '✨', count: 4, duration: 2800 },
-  excited:   { label: '🤩 기세 등등!', emote: '🤩', emoji: '⚔️', count: 5, duration: 3000 },
-  love:      { label: '💕 사부님 최고', emote: '💕', emoji: '💖', count: 5, duration: 3000 },
-  sad:       { label: '😢 슬퍼해요', emote: '💧', emoji: '💧', count: 4, duration: 3400 },
-  angry:     { label: '😤 발끈함!', emote: '💢', emoji: '💢', count: 4, duration: 3000 },
-  surprised: { label: '😲 깜짝 놀람!', emote: '❗', emoji: '❗', count: 4, duration: 2600 },
-  shy:       { label: '🌸 부끄러워요', emote: '🌸', emoji: '🌸', count: 5, duration: 3000 },
-  curious:   { label: '🤔 궁금해요', emote: '❓', emoji: '❓', count: 3, duration: 3000 },
-  sleepy:    { label: '😴 졸려요', emote: '💤', emoji: '💤', count: 4, duration: 3200 },
-  hungry:    { label: '🤤 배고파요', emote: '🍖', emoji: '🍖', count: 3, duration: 3000 },
-  idle:      { label: '⚔️ 수련 대기', emote: '', emoji: '', count: 0, duration: 0 },
+  happy:     { label: '😊 기분 좋음', emote: '😊', emoji: '✨', count: 4, duration: 2800, poseKey: 'happy' },
+  excited:   { label: '🤩 기세 등등!', emote: '🤩', emoji: '⚔️', count: 5, duration: 3000, poseKey: 'happy' },
+  love:      { label: '💕 사부님 최고', emote: '💕', emoji: '💖', count: 5, duration: 3000, poseKey: 'happy' },
+  sad:       { label: '😢 슬퍼해요', emote: '💧', emoji: '💧', count: 4, duration: 3400, poseKey: 'sad' },
+  angry:     { label: '😤 발끈함!', emote: '💢', emoji: '💢', count: 4, duration: 2800, poseKey: 'hit' },
+  surprised: { label: '😲 깜짝 놀람!', emote: '❗', emoji: '❗', count: 4, duration: 2600, poseKey: 'hit' },
+  shy:       { label: '🌸 부끄러워요', emote: '🌸', emoji: '🌸', count: 5, duration: 3000, poseKey: 'talk' },
+  curious:   { label: '🤔 궁금해요', emote: '❓', emoji: '❓', count: 3, duration: 2600, poseKey: 'talk' },
+  sleepy:    { label: '😴 졸려요', emote: '💤', emoji: '💤', count: 4, duration: 3200, poseKey: 'sad' },
+  hungry:    { label: '🤤 배고파요', emote: '🍖', emoji: '🍖', count: 3, duration: 3000, poseKey: 'sad' },
+  talk:      { label: '💬 대화 중', emote: '💬', emoji: '',   count: 0, duration: 1500, poseKey: 'talk' },
+  attack:    { label: '⚔️ 검술 공격!', emote: '⚔️', emoji: '✨', count: 4, duration: 950, poseKey: 'attack' },
+  slash:     { label: '⚔️ 검술 공격!', emote: '⚔️', emoji: '✨', count: 4, duration: 950, poseKey: 'attack' },
+  hit:       { label: '💥 피격!', emote: '💥', emoji: '💢', count: 3, duration: 1100, poseKey: 'hit' },
+  eating:    { label: '🍖 식사 중', emote: '😋', emoji: '✨', count: 3, duration: 1500, poseKey: 'happy' },
+  idle:      { label: '⚔️ 수련 대기', emote: '', emoji: '', count: 0, duration: 0, poseKey: 'idle' },
 };
 
 // ==================== 앱 상태 ====================
@@ -85,22 +122,21 @@ let activeDockMenu = null;
 let isBusy = false;
 let resetExprTimer = null;
 let toastTimer = null;
+let talkStepTimer = null;
 
-// 수련장 이동 상태
+// 수련장 이동 & 멀티프레임 상태
 let petX = 44;
 let facingRight = true;
 let isWalking = false;
 let walkStopTimer = null;
 let roamInterval = null;
+let frameTick = 0;
 
 function getClientApiKey() { return localStorage.getItem(LOCAL_AI_KEY) || ''; }
 function getSelectedModel() { return localStorage.getItem(LOCAL_MODEL_KEY) || 'gemini-3.5-flash-lite'; }
 function normalizeCode(code) { return String(code || '').trim().toLowerCase(); }
 function clamp(v, min = 0, max = 100) { return Math.max(min, Math.min(max, Math.round(v))); }
-
-function getClassObj(ap) {
-  return SWORD_CLASSES.find(c => c.id === ap) || SWORD_CLASSES[0];
-}
+function getClassObj(ap) { return SWORD_CLASSES.find(c => c.id === ap) || SWORD_CLASSES[0]; }
 
 function getSwordStats(pet) {
   const meta = (pet && typeof pet.metadata === 'object' && pet.metadata) ? pet.metadata : {};
@@ -118,19 +154,55 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
 }
 
-// ==================== 스프라이트 방향 & 모션 ====================
+// ==================== 멀티프레임 도트 스프라이트 엔진 ====================
+function resolveSpriteUrl(cls, expr, tick) {
+  if (!cls.poses) return cls.img;
+  const meta = EMOTION_META[expr] || EMOTION_META.idle;
+  const key = meta.poseKey || 'idle';
+  const frames = cls.poses[key] || cls.poses.idle;
+  if (!frames || !frames.length) return cls.img;
+  return frames[tick % frames.length];
+}
+
 function syncSpriteVisual() {
   const img = document.getElementById('pet-sprite-img');
   const wrap = document.getElementById('pet-sprite-wrap');
   if (!img || !wrap || !currentPet) return;
+
   const cls = getClassObj(currentPet.appearance);
-  if (!img.src.endsWith(cls.img.replace('./', ''))) {
-    img.src = cls.img;
+  const targetSrc = resolveSpriteUrl(cls, isWalking ? 'idle' : currentExpression, frameTick);
+  if (!img.getAttribute('data-src') || img.getAttribute('data-src') !== targetSrc) {
+    img.src = targetSrc;
+    img.setAttribute('data-src', targetSrc);
   }
-  // 원본 스프라이트가 왼쪽을 바라보므로 오른쪽 이동 시 좌우 반전
+
+  // 원본 스프라이트가 왼쪽을 향하므로 오른쪽 이동 시 좌우 반전
   img.classList.toggle('flip-x', facingRight);
   wrap.className = `pet-sprite-wrap pet-${isWalking ? 'walk' : currentExpression}`;
 }
+
+// 아이들 호흡 2프레임 + 대화 입모양 2프레임 루프
+setInterval(() => {
+  frameTick += 1;
+
+  // 셋업 미리보기 호흡
+  const setupImg = document.getElementById('setup-sprite-img');
+  if (setupImg && !document.getElementById('setup-view').classList.contains('hidden')) {
+    const cls = getClassObj(setupDraft.appearance);
+    const src = resolveSpriteUrl(cls, 'idle', frameTick);
+    if (setupImg.getAttribute('data-src') !== src) {
+      setupImg.src = src;
+      setupImg.setAttribute('data-src', src);
+    }
+  }
+
+  // 메인 게임 아이들/대화 프레임 전환
+  if (currentPet && !document.getElementById('game-view').classList.contains('hidden')) {
+    if (currentExpression === 'idle' || currentExpression === 'talk') {
+      syncSpriteVisual();
+    }
+  }
+}, 480);
 
 function movePetTo(targetPercent, showWalk = true) {
   const clamped = Math.max(18, Math.min(70, targetPercent));
@@ -181,28 +253,32 @@ function spawnTapRipple(clientX, clientY) {
   setTimeout(() => el.remove(), 600);
 }
 
-function spawnDamagePop(dmg, isCrit = false) {
+function spawnDamagePop(dmg, isCrit = false, leftPct = 71) {
   const layer = document.getElementById('tap-ripple-layer');
   if (!layer) return;
   const el = document.createElement('div');
   el.className = 'dmg-pop' + (isCrit ? ' crit' : '');
-  el.textContent = isCrit ? `CRIT ${dmg}!` : `${dmg}!`;
-  el.style.left = (69 + Math.random() * 7) + '%';
+  el.textContent = typeof dmg === 'string' ? dmg : (isCrit ? `CRIT ${dmg}!` : `${dmg}!`);
+  el.style.left = (leftPct + (Math.random() * 6 - 3)) + '%';
   el.style.bottom = '36%';
   layer.appendChild(el);
   setTimeout(() => el.remove(), 950);
 }
 
-function triggerDummySlashVisual() {
+function triggerDummySlashVisual(includeCounterHit = false) {
   movePetTo(57, true);
   setTimeout(() => {
     facingRight = true;
     isWalking = false;
-    setPetExpression('slash', 950);
+    setPetExpression('attack', 950);
 
-    const slashFx = document.getElementById('slash-fx');
-    slashFx.classList.remove('hidden');
-    setTimeout(() => slashFx.classList.add('hidden'), 360);
+    // 전용 공격 스프라이트가 없는 클래스만 보조 SVG 슬래시 표시
+    const cls = getClassObj(currentPet.appearance);
+    if (!cls.poses?.attack) {
+      const slashFx = document.getElementById('slash-fx');
+      slashFx.classList.remove('hidden');
+      setTimeout(() => slashFx.classList.add('hidden'), 360);
+    }
 
     const dummyBtn = document.getElementById('training-dummy');
     dummyBtn.classList.remove('hit');
@@ -212,8 +288,17 @@ function triggerDummySlashVisual() {
     const { swordLv } = getSwordStats(currentPet);
     const isCrit = Math.random() < 0.3;
     const dmg = Math.round((10 + swordLv * 5 + Math.random() * 6) * (isCrit ? 1.8 : 1));
-    spawnDamagePop(dmg, isCrit);
+    spawnDamagePop(dmg, isCrit, 72);
     spawnParticles(isCrit ? '💥' : '✨', 4);
+
+    // 실전 대련 시 반격 피격 모션 연출!
+    if (includeCounterHit) {
+      setTimeout(() => {
+        setPetExpression('hit', 1000);
+        spawnDamagePop('-7!', true, petX);
+        spawnParticles('💥', 3);
+      }, 650);
+    }
   }, 380);
 }
 
@@ -327,10 +412,11 @@ async function callPetAI(userMessage, actionType = 'chat', actionDetail = '') {
   return data;
 }
 
-// ==================== 표정 & 이모트 버블 & 파티클 ====================
+// ==================== 표정 & 대화→감정 시퀀스 ====================
 function setPetExpression(expr, durationMs = 0) {
   clearTimeout(resetExprTimer);
   currentExpression = expr;
+  frameTick = 0;
   syncSpriteVisual();
 
   const moodPill = document.getElementById('mood-pill');
@@ -357,6 +443,15 @@ function setPetExpression(expr, durationMs = 0) {
       setPetExpression(baseExpr, 0);
     }, durationMs);
   }
+}
+
+// 대화 시: 먼저 'talk' 모션으로 말하다가 자연스럽게 감정 포즈(기쁨/슬픔/피격 등)로 전환!
+function playTalkThenEmotion(emotion) {
+  clearTimeout(talkStepTimer);
+  setPetExpression('talk', 0);
+  talkStepTimer = setTimeout(() => {
+    playEmotionReaction(emotion);
+  }, 950);
 }
 
 function playEmotionReaction(emotion) {
@@ -389,7 +484,9 @@ function renderSetupView() {
   document.getElementById('game-view').classList.add('hidden');
 
   const cls = getClassObj(setupDraft.appearance);
-  document.getElementById('setup-sprite-img').src = cls.img;
+  const setupImg = document.getElementById('setup-sprite-img');
+  setupImg.src = cls.img;
+  setupImg.setAttribute('data-src', cls.img);
 
   const codeInput = document.getElementById('setup-code');
   if (!codeInput.value) {
@@ -532,10 +629,10 @@ async function appendAndSyncMessage(sender, content) {
 // ==================== 우측 세로 도크 ====================
 function closeAllDockMenus() {
   activeDockMenu = null;
-  document.getElementById('subtray-train').classList.add('hidden');
-  document.getElementById('subtray-feed').classList.add('hidden');
-  document.getElementById('btn-train-menu').classList.remove('active');
-  document.getElementById('btn-feed-menu').classList.remove('active');
+  ['train', 'feed', 'motion'].forEach(k => {
+    document.getElementById(`subtray-${k}`).classList.add('hidden');
+    document.getElementById(`btn-${k}-menu`).classList.remove('active');
+  });
 }
 
 function toggleDockMenu(type) {
@@ -546,16 +643,15 @@ function toggleDockMenu(type) {
   closeAllDockMenus();
   activeDockMenu = type;
 
-  const isTrain = type === 'train';
-  const tray = document.getElementById(isTrain ? 'subtray-train' : 'subtray-feed');
-  const btn = document.getElementById(isTrain ? 'btn-train-menu' : 'btn-feed-menu');
-  const list = isTrain ? TRAINS : FOODS;
+  const tray = document.getElementById(`subtray-${type}`);
+  const btn = document.getElementById(`btn-${type}-menu`);
+  const list = type === 'train' ? TRAINS : type === 'feed' ? FOODS : MOTION_PREVIEWS;
 
   btn.classList.add('active');
   tray.classList.remove('hidden');
   tray.innerHTML = list.map(item => `
     <button type="button" data-id="${item.id}" class="sub-action-btn">
-      <span style="font-size:1.1rem">${item.icon}</span>
+      <span style="font-size:1.05rem">${item.icon}</span>
       <span>${item.name}</span>
     </button>
   `).join('');
@@ -566,10 +662,36 @@ function toggleDockMenu(type) {
       const item = list.find(x => x.id === sub.dataset.id);
       closeAllDockMenus();
       if (!item) return;
-      if (isTrain) handleTrain(item);
-      else handleFeed(item);
+      if (type === 'train') handleTrain(item);
+      else if (type === 'feed') handleFeed(item);
+      else handleMotionPreview(item);
     });
   });
+}
+
+function handleMotionPreview(motion) {
+  if (!currentPet) return;
+  clearTimeout(talkStepTimer);
+  const lines = {
+    idle:   '준비 자세! 숨 고르는 중이에요 ⚔️',
+    talk:   '사부님, 오늘 어떤 이야기를 나눠볼까요? 💬',
+    happy:  '야호!! 너무 기분 좋아요! ✨',
+    sad:    '으앙... 갑자기 마음이 촉촉해졌어요 💧',
+    attack: '하압!! 필살 검기 일섬!! ⚔️',
+    hit:    '으악!! 방금 제대로 맞았어요! 💥',
+  };
+  setSpeechBubble(lines[motion.id] || '모션 테스트!');
+  if (motion.id === 'attack') {
+    triggerDummySlashVisual(false);
+  } else if (motion.id === 'hit') {
+    setPetExpression('hit', 1400);
+    spawnDamagePop('-8!', true, petX);
+    spawnParticles('💥', 4);
+  } else if (motion.id === 'idle') {
+    setPetExpression('idle', 0);
+  } else {
+    playEmotionReaction(motion.id);
+  }
 }
 
 // ==================== 게임 액션 ====================
@@ -616,7 +738,8 @@ async function handleTrain(train) {
   }
   isBusy = true;
 
-  triggerDummySlashVisual();
+  const isSpar = train.id === 'spar';
+  triggerDummySlashVisual(isSpar);
   const leveledUp = addSwordExp(train.exp);
   currentPet.happy = clamp(currentPet.happy + train.happy);
   currentPet.energy = clamp(currentPet.energy + train.energy);
@@ -624,17 +747,17 @@ async function handleTrain(train) {
   updateStatsUI();
   syncStatsPatch();
 
-  setSpeechBubble('하압!! ⚔️');
+  setSpeechBubble(isSpar ? '받아라!! 어억, 반격이다!' : '하압!! ⚔️');
   await appendAndSyncMessage('system', `${train.icon} ${train.name} 완료! (EXP +${train.exp}${leveledUp ? ' · LEVEL UP!' : ''})`);
 
   try {
     const res = await callPetAI('', 'train', train.name);
     setTimeout(async () => {
       setSpeechBubble(res.reply);
-      playEmotionReaction(res.emotion || 'excited');
+      playTalkThenEmotion(res.emotion || 'happy');
       await appendAndSyncMessage('pet', res.reply);
       isBusy = false;
-    }, 750);
+    }, isSpar ? 1750 : 950);
   } catch (e) {
     setSpeechBubble('수련 완료! ⚔️');
     isBusy = false;
@@ -653,14 +776,14 @@ async function handleFeed(food) {
   syncStatsPatch();
 
   spawnParticles(food.icon, 4);
-  setPetExpression('eating', 1500);
+  setPetExpression('eating', 1400);
   setSpeechBubble('냠냠...');
   await appendAndSyncMessage('system', `${food.icon} ${food.name}을(를) 먹었어요`);
 
   try {
     const res = await callPetAI('', 'feed', food.name);
     setSpeechBubble(res.reply);
-    playEmotionReaction(res.emotion || 'happy');
+    playTalkThenEmotion(res.emotion || 'happy');
     await appendAndSyncMessage('pet', res.reply);
   } catch (e) {
     setSpeechBubble('잘 먹었습니다!');
@@ -693,7 +816,7 @@ async function handleRest() {
     setTimeout(async () => {
       backdrop.classList.remove('night');
       setSpeechBubble(res.reply);
-      playEmotionReaction(res.emotion || 'happy');
+      playTalkThenEmotion(res.emotion || 'happy');
       await appendAndSyncMessage('pet', res.reply);
       isBusy = false;
     }, 900);
@@ -718,7 +841,7 @@ async function handlePetTouch() {
   try {
     const res = await callPetAI('', 'pet', '');
     setSpeechBubble(res.reply);
-    playEmotionReaction(res.emotion || 'love');
+    playTalkThenEmotion(res.emotion || 'love');
   } catch (e) {
     setSpeechBubble('감사합니다 사부님! 💕');
   } finally {
@@ -734,13 +857,13 @@ async function handleSendChat(text) {
 
   movePetTo(45, true);
   await appendAndSyncMessage('user', cleaned);
-  setPetExpression('curious', 0);
+  setPetExpression('talk', 0);
   setSpeechBubble('음... 생각 중...');
 
   try {
     const res = await callPetAI(cleaned, 'chat', '');
     setSpeechBubble(res.reply);
-    playEmotionReaction(res.emotion || 'happy');
+    playTalkThenEmotion(res.emotion || 'happy');
     await appendAndSyncMessage('pet', res.reply);
     if (res.warning) {
       showToast('Gemini 키 확인 필요: 데모 응답으로 대체됨');
@@ -779,7 +902,7 @@ async function loadAndOpenPet(roomCode) {
   renderGameView();
 
   const lastPetMsg = [...messages].reverse().find(m => m.sender === 'pet');
-  setSpeechBubble(lastPetMsg ? lastPetMsg.content : `사부님! 허수아비를 눌러 검술 수련해 봐요! ⚔️`);
+  setSpeechBubble(lastPetMsg ? lastPetMsg.content : `사부님! 허수아비를 누르거나 🎭 모션 버튼을 눌러보세요! ⚔️`);
   return true;
 }
 
@@ -864,7 +987,7 @@ document.getElementById('start-btn').addEventListener('click', async () => {
     const greet = `안녕 사부님! 견습 검사 ${created.name}입니다! 허수아비를 누르거나 말을 걸어주세요! ⚔️`;
     setSpeechBubble(greet);
     await appendAndSyncMessage('pet', greet);
-    playEmotionReaction('excited');
+    playTalkThenEmotion('happy');
     showToast('⚔️ 새 검사가 클라우드에 저장됐어요!');
   } catch (e) {
     errEl.textContent = e.message;
@@ -902,6 +1025,10 @@ document.getElementById('btn-train-menu').addEventListener('click', (e) => {
 document.getElementById('btn-feed-menu').addEventListener('click', (e) => {
   e.stopPropagation();
   toggleDockMenu('feed');
+});
+document.getElementById('btn-motion-menu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleDockMenu('motion');
 });
 document.getElementById('btn-rest').addEventListener('click', (e) => {
   e.stopPropagation();
