@@ -791,7 +791,21 @@ async function clearMessagesInDB(petId) {
 }
 
 // ==================== Edge Function AI 호출 ====================
+function updateAiBadge(activeModel = '') {
+  const badge = document.getElementById('chat-ai-badge');
+  if (!badge) return;
+  const isLive = aiMode === 'gemini' || serverHasKey || Boolean(getClientApiKey());
+  if (isLive) {
+    badge.className = 'ai-status-pill gemini';
+    badge.textContent = `✨ ${activeModel || getSelectedModel()}`;
+  } else {
+    badge.className = 'ai-status-pill demo';
+    badge.textContent = '⚠️ 데모 모드 (키 연결)';
+  }
+}
+
 async function callPetAI(userMessage, actionType = 'chat', actionDetail = '') {
+  const d = computeDerivedStats(rpg);
   const res = await fetch(EDGE_CHAT_URL, {
     method: 'POST',
     headers: sbHeaders(),
@@ -804,9 +818,20 @@ async function callPetAI(userMessage, actionType = 'chat', actionDetail = '') {
         happy: currentPet.happy,
         energy: currentPet.energy,
         swordLv: rpg.lv,
-        swordExp: rpg.exp,
+        hp: rpg.hp,
+        maxHp: d.maxHp,
+        mp: rpg.mp,
+        maxMp: d.maxMp,
+        str: rpg.str,
+        dex: rpg.dex,
+        gold: rpg.gold,
+        meat: rpg.inventory.meat,
+        leather: rpg.inventory.leather,
+        firewood: rpg.inventory.firewood,
+        inDungeon: dungeon.active,
+        dungeonStage: dungeon.stage,
       },
-      history: messages.slice(-6).map(m => ({ sender: m.sender, content: m.content })),
+      history: messages.slice(-12).map(m => ({ sender: m.sender, content: m.content })),
       userMessage,
       actionType,
       actionDetail,
@@ -818,6 +843,7 @@ async function callPetAI(userMessage, actionType = 'chat', actionDetail = '') {
   const data = await res.json();
   aiMode = data.mode || 'demo';
   serverHasKey = Boolean(data.hasServerKey);
+  updateAiBadge(data.mode === 'gemini' ? data.model : '');
   return data;
 }
 
@@ -1551,8 +1577,8 @@ document.getElementById('btn-buy-potion').addEventListener('click', () => {
 
 // ==================== AI·설정 모달 ====================
 const modal = document.getElementById('settings-modal');
-document.getElementById('open-settings-btn').addEventListener('click', e => {
-  e.stopPropagation();
+function openSettingsModal(e) {
+  if (e) e.stopPropagation();
   closeAllDockMenus();
   document.getElementById('settings-api-key').value = getClientApiKey();
   document.getElementById('settings-model').value = getSelectedModel();
@@ -1560,7 +1586,9 @@ document.getElementById('open-settings-btn').addEventListener('click', e => {
   document.getElementById('modal-ai-status').textContent =
     (getClientApiKey() || serverHasKey || aiMode === 'gemini') ? 'Gemini 연결됨' : '데모 모드';
   modal.classList.remove('hidden');
-});
+}
+document.getElementById('open-settings-btn').addEventListener('click', openSettingsModal);
+document.getElementById('chat-ai-badge').addEventListener('click', openSettingsModal);
 document.getElementById('close-settings-btn').addEventListener('click', () => modal.classList.add('hidden'));
 modal.addEventListener('click', e => { if (e.target === modal) modal.classList.add('hidden'); });
 

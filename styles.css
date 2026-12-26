@@ -824,8 +824,19 @@ button, input, textarea, select { font: inherit; color: inherit; }
   padding: 7px 14px;
   border-bottom: 2px solid var(--border-soft);
 }
-.chat-head-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.chat-head-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
 .chat-head-left h2 { margin: 0; font-size: 0.88rem; font-weight: 800; white-space: nowrap; }
+.ai-status-pill {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1.5px solid #181425;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ai-status-pill.demo { background: #fff3bf; color: #8c5a00; }
+.ai-status-pill.gemini { background: #d3f9d8; color: #1b4332; }
 .chat-head-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .mobile-mini-stats { font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (min-width: 640px) { .mobile-mini-stats { display: none; } }
