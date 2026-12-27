@@ -1401,4 +1401,109 @@ button, input, textarea, select { font: inherit; color: inherit; }
   gap: 7px;
 }
 
+/* ==================== 대화 장면 일러스트 (버튼 · 채팅 카드 · 확대 모달) ==================== */
+.illust-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 2px solid var(--border);
+  background: #fff3bf;
+  color: #181425;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--border);
+  transition: transform 0.08s ease, background 0.15s ease;
+  white-space: nowrap;
+}
+.illust-trigger-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--border);
+}
+.illust-trigger-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+@keyframes illustGlow {
+  0%, 100% { box-shadow: 0 2px 0 var(--border), 0 0 0 0 rgba(250, 176, 5, 0.55); }
+  50% { box-shadow: 0 2px 0 var(--border), 0 0 0 5px rgba(250, 176, 5, 0); }
+}
+.illust-trigger-btn.ready {
+  background: #ffd43b;
+  animation: illustGlow 1.8s infinite;
+}
+
+.msg-row.illust {
+  justify-content: center;
+  margin: 6px 0;
+}
+.illust-card {
+  width: min(310px, 92%);
+  background: var(--surface);
+  border: 2.5px solid var(--border);
+  border-radius: 11px;
+  box-shadow: 0 3px 0 var(--border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.illust-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--surface-soft);
+  border-bottom: 1.5px solid var(--border-soft);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.illust-card-img-btn {
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: #0f172a;
+  cursor: zoom-in;
+  display: block;
+  width: 100%;
+}
+.illust-card-img {
+  display: block;
+  width: 100%;
+  max-height: 230px;
+  object-fit: cover;
+}
+.illust-card-caption {
+  margin: 0;
+  padding: 7px 10px;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.illust-modal-box {
+  max-width: 480px;
+}
+.illust-modal-img-wrap {
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid var(--border);
+  background: #0f172a;
+}
+.illust-modal-img {
+  display: block;
+  width: 100%;
+  max-height: 60dvh;
+  object-fit: contain;
+}
+.illust-modal-caption {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+
 

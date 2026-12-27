@@ -2,6 +2,7 @@
 const SUPABASE_URL = 'https://okkzybrluxbkygifjjuv.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_PyyAASBiPrg8nqu32G_sKA_tacjxe8I';
 const EDGE_CHAT_URL = `${SUPABASE_URL}/functions/v1/mochipet-chat`;
+const EDGE_ILLUST_URL = `${SUPABASE_URL}/functions/v1/mochipet-illustrate`;
 
 const LOCAL_ROOM_KEY = 'mochipet_room_code';
 const LOCAL_AI_KEY = 'mochipet_gemini_key';
@@ -1068,24 +1069,185 @@ function escapeHtml(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+let illustGenerating = false;
+let msgsSinceIllust = 0;
+let activeIllustModalData = null;
+
+function getIllustStorageKey(roomCode) {
+  return `mochipet_illusts_${roomCode || 'default'}`;
+}
+
+function loadSavedIllusts(roomCode) {
+  try {
+    const raw = localStorage.getItem(getIllustStorageKey(roomCode));
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveIllustLocally(roomCode, item) {
+  try {
+    const list = loadSavedIllusts(roomCode);
+    list.push(item);
+    // localStorage 용량 보호를 위해 최근 5장 유지
+    while (list.length > 5) list.shift();
+    localStorage.setItem(getIllustStorageKey(roomCode), JSON.stringify(list));
+  } catch {
+    // 저장 공간 초과 시 가장 오래된 항목 제거 후 1장만 저장 시도
+    try {
+      localStorage.setItem(getIllustStorageKey(roomCode), JSON.stringify([item]));
+    } catch {}
+  }
+}
+
+function updateIllustButtonState() {
+  const btn = document.getElementById('illustrate-scene-btn');
+  if (!btn) return;
+  if (illustGenerating) {
+    btn.disabled = true;
+    btn.classList.remove('ready');
+    btn.textContent = '🎨 그리는 중...';
+    return;
+  }
+  btn.disabled = false;
+  const isReady = msgsSinceIllust >= 4;
+  btn.classList.toggle('ready', isReady);
+  btn.textContent = isReady ? '🎨 일러스트 ✨' : '🎨 일러스트';
+}
+
+function openIllustModal(item) {
+  activeIllustModalData = item;
+  document.getElementById('illust-modal-title').textContent = `🎨 ${item.title || '장면 일러스트'}`;
+  document.getElementById('illust-modal-img').src = item.imageDataUrl;
+  document.getElementById('illust-modal-caption').textContent = item.caption || '';
+  document.getElementById('illust-modal').classList.remove('hidden');
+}
+
 function renderChatLog(scrollToBottom = false) {
   const log = document.getElementById('chat-log');
   if (!messages.length) {
     log.innerHTML = `<div class="chat-empty">아직 대화가 없어요. 아래 입력창에서 검사에게 말을 걸어보세요!</div>`;
     return;
   }
-  log.innerHTML = messages.map(m => {
+  log.innerHTML = messages.map((m, idx) => {
+    if (m.sender === 'illust' && m.imageDataUrl) {
+      return `
+        <div class="msg-row illust">
+          <div class="illust-card">
+            <div class="illust-card-head">
+              <span>🎨 ${escapeHtml(m.title || '장면 일러스트')}</span>
+              <span class="muted-text-xs">클릭해 확대</span>
+            </div>
+            <button type="button" class="illust-card-img-btn" data-illust-idx="${idx}" aria-label="일러스트 확대">
+              <img src="${m.imageDataUrl}" alt="${escapeHtml(m.title || '장면 일러스트')}" class="illust-card-img" />
+            </button>
+            <p class="illust-card-caption">${escapeHtml(m.caption || '')}</p>
+          </div>
+        </div>
+      `;
+    }
     if (m.sender === 'system') return `<div class="msg-row system"><span class="msg-sys">${escapeHtml(m.content)}</span></div>`;
     return `<div class="msg-row ${m.sender === 'user' ? 'user' : 'pet'}"><div class="msg-bubble">${escapeHtml(m.content)}</div></div>`;
   }).join('');
+
+  log.querySelectorAll('.illust-card-img-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const item = messages[Number(btn.dataset.illustIdx)];
+      if (item && item.imageDataUrl) openIllustModal(item);
+    });
+  });
+
   if (scrollToBottom) requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
 }
 
 async function appendAndSyncMessage(sender, content) {
   messages.push({ sender, content, created_at: new Date().toISOString() });
-  if (messages.length > 50) messages = messages.slice(-50);
+  if (messages.length > 55) messages = messages.slice(-55);
+  if (sender === 'user' || sender === 'pet') {
+    msgsSinceIllust += 1;
+    updateIllustButtonState();
+  }
   renderChatLog(true);
   if (currentPet) insertMessageToDB(currentPet.id, sender, content).catch(() => {});
+}
+
+async function handleGenerateSceneIllustration() {
+  if (!currentPet || illustGenerating) return;
+  illustGenerating = true;
+  updateIllustButtonState();
+  setSpeechBubble('방금 나눈 이야기를 그림으로 그리고 있어요... 🎨');
+
+  try {
+    const d = computeDerivedStats(rpg);
+    const res = await fetch(EDGE_ILLUST_URL, {
+      method: 'POST',
+      headers: sbHeaders(),
+      body: JSON.stringify({
+        petName: currentPet.name,
+        appearance: currentPet.appearance,
+        personality: currentPet.personality,
+        stats: {
+          swordLv: rpg.lv,
+          hp: rpg.hp,
+          maxHp: d.maxHp,
+          gold: rpg.gold,
+          meat: rpg.inventory.meat,
+          firewood: rpg.inventory.firewood,
+          inDungeon: dungeon.active,
+          dungeonStage: dungeon.stage,
+        },
+        history: messages
+          .filter(m => m.sender === 'user' || m.sender === 'pet')
+          .slice(-14)
+          .map(m => ({ sender: m.sender, content: m.content })),
+        clientApiKey: getClientApiKey(),
+      }),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (data.error === 'NO_API_KEY') {
+        showToast('⚙️ 설정에서 Gemini API 키를 연결하면 일러스트를 그릴 수 있어요!');
+        document.getElementById('open-settings-btn')?.click();
+      } else {
+        showToast(`일러스트 생성 실패: ${data.message || data.error || res.status}`);
+      }
+      setSpeechBubble('으앗, 그림 그리는 데 잠깐 문제가 생겼어요! 다시 시도해 볼까요?');
+      return;
+    }
+
+    const illustItem = {
+      sender: 'illust',
+      title: data.title || '우리의 모험 한 장면',
+      caption: data.caption || '',
+      imageDataUrl: data.imageDataUrl,
+      created_at: new Date().toISOString(),
+    };
+
+    msgsSinceIllust = 0;
+    messages.push(illustItem);
+    saveIllustLocally(currentPet.room_code, illustItem);
+    renderChatLog(true);
+
+    // Supabase에는 가벼운 텍스트 로그만 동기화
+    insertMessageToDB(
+      currentPet.id,
+      'system',
+      `🎨 [장면 일러스트] ${illustItem.title} — ${illustItem.caption}`
+    ).catch(() => {});
+
+    setSpeechBubble(`짜잔! "${illustItem.title}" 장면 일러스트가 완성됐어요! ✨`);
+    playEmotionReaction('happy');
+    showToast('🎨 대화 장면 일러스트가 완성됐어요!');
+  } catch (err) {
+    showToast(`일러스트 오류: ${err.message}`);
+    setSpeechBubble('네트워크가 불안정해서 그림을 완성하지 못했어요 💧');
+  } finally {
+    illustGenerating = false;
+    updateIllustButtonState();
+  }
 }
 
 // ==================== 우측 세로 도크 ====================
@@ -1371,7 +1533,16 @@ async function loadAndOpenPet(roomCode) {
   currentPet = pet;
   rpg = normalizeRpgMeta(pet.metadata);
   syncUrlCode(pet.room_code);
-  messages = await fetchMessagesFromDB(pet.id);
+  const dbMessages = await fetchMessagesFromDB(pet.id);
+  const savedIllusts = loadSavedIllusts(pet.room_code);
+  messages = [...dbMessages, ...savedIllusts].sort(
+    (a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime()
+  );
+  const lastIllustIdx = messages.map(m => m.sender).lastIndexOf('illust');
+  msgsSinceIllust = messages
+    .slice(lastIllustIdx + 1)
+    .filter(m => m.sender === 'user' || m.sender === 'pet').length;
+  updateIllustButtonState();
   renderGameView();
 
   const lastPetMsg = [...messages].reverse().find(m => m.sender === 'pet');
@@ -1507,9 +1678,34 @@ document.getElementById('chat-form').addEventListener('submit', e => {
 });
 document.querySelectorAll('.quick-chip').forEach(chip => chip.addEventListener('click', () => handleSendChat(chip.textContent)));
 
+document.getElementById('illustrate-scene-btn').addEventListener('click', () => {
+  handleGenerateSceneIllustration();
+});
+
+const illustModal = document.getElementById('illust-modal');
+document.getElementById('close-illust-btn').addEventListener('click', () => {
+  illustModal.classList.add('hidden');
+});
+illustModal.addEventListener('click', e => {
+  if (e.target === illustModal) illustModal.classList.add('hidden');
+});
+document.getElementById('download-illust-btn').addEventListener('click', () => {
+  if (!activeIllustModalData?.imageDataUrl) return;
+  const a = document.createElement('a');
+  a.href = activeIllustModalData.imageDataUrl;
+  const safeName = (activeIllustModalData.title || 'mochipet_scene').replace(/[^\w가-힣-]+/g, '_');
+  a.download = `${safeName}.png`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+
 document.getElementById('clear-chat-btn').addEventListener('click', async () => {
   if (!currentPet) return;
   messages = [];
+  msgsSinceIllust = 0;
+  try { localStorage.removeItem(getIllustStorageKey(currentPet.room_code)); } catch {}
+  updateIllustButtonState();
   renderChatLog(false);
   await clearMessagesInDB(currentPet.id);
   showToast('대화 기록을 비웠어요');
