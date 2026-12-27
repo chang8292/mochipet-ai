@@ -420,8 +420,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 /* 수련용 허수아비 */
 .dummy-btn {
   position: absolute;
-  bottom: 9%;
-  left: 72%;
+  bottom: 7%;
+  left: 74%;
   transform: translateX(-50%);
   z-index: 16;
   border: none;
@@ -431,7 +431,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 }
 .dummy-img { height: 92px; width: auto; display: block; filter: drop-shadow(0 4px 3px rgba(24, 20, 37, 0.35)); }
 @media (min-height: 760px) { .dummy-img { height: 108px; } }
-.dummy-btn.hit .dummy-img { filter: brightness(2.2) drop-shadow(0 4px 3px rgba(24, 20, 37, 0.35)); }
+.dummy-btn.hit .dummy-img { animation: targetHitFlash 0.24s steps(2, end) 1; }
 
 /* 던전 몬스터 액터 */
 .monster-actor {
@@ -489,7 +489,13 @@ button, input, textarea, select { font: inherit; color: inherit; }
 }
 .monster-img.monster-rabbit { height: 78%; }
 .monster-img.monster-tiger  { height: 112%; }
-.monster-actor.hit .monster-img { filter: brightness(2.5) drop-shadow(0 4px 3px rgba(0, 0, 0, 0.42)); }
+.monster-actor.hit .monster-img { animation: targetHitFlash 0.24s steps(2, end) 1; }
+
+@keyframes targetHitFlash {
+  0%   { filter: brightness(1.8) drop-shadow(0 4px 3px rgba(0, 0, 0, 0.42)); }
+  50%  { filter: brightness(1.1) drop-shadow(0 4px 3px rgba(0, 0, 0, 0.42)); }
+  100% { filter: brightness(1) drop-shadow(0 4px 3px rgba(0, 0, 0, 0.42)); }
+}
 
 /* 공격 타이밍 게이지 */
 .timing-bar-wrap {

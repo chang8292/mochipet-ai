@@ -352,6 +352,7 @@ function triggerDummySlashVisual(includeCounterHit = false) {
       dummyBtn.classList.remove('hit');
       void dummyBtn.offsetWidth;
       dummyBtn.classList.add('hit');
+      setTimeout(() => dummyBtn.classList.remove('hit'), 260);
 
       const derived = computeDerivedStats(rpg);
       const isCrit = Math.random() * 100 < derived.critRate;
@@ -629,6 +630,7 @@ async function runCombatTurn() {
     mEl.classList.remove('hit');
     void mEl.offsetWidth;
     mEl.classList.add('hit');
+    setTimeout(() => mEl.classList.remove('hit'), 260);
 
     const label = timing.grade === 'PERFECT!' ? `PERFECT ${dmg}!`
       : timing.grade === 'GOOD!' ? `GOOD ${dmg}!`
