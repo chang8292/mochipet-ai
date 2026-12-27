@@ -1173,6 +1173,115 @@ async function appendAndSyncMessage(sender, content) {
   if (currentPet) insertMessageToDB(currentPet.id, sender, content).catch(() => {});
 }
 
+function loadImagePromise(src, timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) { settled = true; reject(new Error('timeout')); }
+    }, timeoutMs);
+    img.onload = () => {
+      if (!settled) { settled = true; clearTimeout(timer); resolve(img); }
+    };
+    img.onerror = () => {
+      if (!settled) { settled = true; clearTimeout(timer); reject(new Error('load failed')); }
+    };
+    img.src = src;
+  });
+}
+
+async function composeVisualNovelSceneFallback(spec) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 768;
+  canvas.height = 576;
+  const ctx = canvas.getContext('2d');
+
+  // 1. 배경 이미지 (수련장 / 환영의 숲 / 모닥불 밤 / 지하 던전)
+  const bgSrc = spec.setting === 'forest' ? './assets/bg_forest.jpg' : './assets/bg_training.jpg';
+  try {
+    const bg = await loadImagePromise(bgSrc, 5000);
+    ctx.drawImage(bg, 0, 0, canvas.width, canvas.height);
+  } catch {
+    const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    g.addColorStop(0, '#1e1b4b');
+    g.addColorStop(1, '#312e81');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // 2. 상황별 분위기 조명 오버레이
+  if (spec.setting === 'campfire') {
+    const night = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    night.addColorStop(0, 'rgba(15, 23, 42, 0.72)');
+    night.addColorStop(1, 'rgba(124, 45, 18, 0.45)');
+    ctx.fillStyle = night;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const fireGlow = ctx.createRadialGradient(540, 440, 15, 540, 440, 260);
+    fireGlow.addColorStop(0, 'rgba(251, 146, 60, 0.78)');
+    fireGlow.addColorStop(0.5, 'rgba(249, 115, 22, 0.28)');
+    fireGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = fireGlow;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else if (spec.setting === 'dungeon') {
+    ctx.fillStyle = 'rgba(15, 10, 30, 0.68)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const aura = ctx.createRadialGradient(384, 300, 30, 384, 300, 320);
+    aura.addColorStop(0, 'rgba(168, 85, 247, 0.34)');
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else {
+    const warm = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    warm.addColorStop(0, 'rgba(255, 214, 153, 0.14)');
+    warm.addColorStop(1, 'rgba(24, 20, 37, 0.42)');
+    ctx.fillStyle = warm;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // 3. 감정에 맞는 나노바나나 검사 스프라이트
+  const cls = currentPet?.appearance || 'crimson';
+  let spriteSrc = `./assets/sword_${cls}.png`;
+  if (cls === 'crimson') {
+    if (spec.emotion === 'happy') spriteSrc = './assets/sword_crimson_happy.png';
+    else if (spec.emotion === 'sad') spriteSrc = './assets/sword_crimson_sad.png';
+    else if (spec.emotion === 'attack') spriteSrc = './assets/sword_crimson_attack.png';
+    else spriteSrc = './assets/sword_crimson_shy1.png';
+  }
+  try {
+    const hero = await loadImagePromise(spriteSrc, 5000);
+    const drawH = 340;
+    const drawW = Math.round(drawH * (hero.naturalWidth / hero.naturalHeight));
+    ctx.imageSmoothingEnabled = false;
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 18;
+    ctx.drawImage(hero, Math.round((canvas.width - drawW) / 2), 145, drawW, drawH);
+    ctx.shadowBlur = 0;
+  } catch {}
+
+  // 4. 반짝임/불티 파티클
+  for (let i = 0; i < 24; i++) {
+    const px = Math.random() * canvas.width;
+    const py = Math.random() * (canvas.height - 90);
+    const r = 1.5 + Math.random() * 3;
+    ctx.fillStyle = spec.setting === 'campfire'
+      ? 'rgba(253, 224, 71, 0.7)'
+      : 'rgba(255, 255, 255, 0.65)';
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. 하단 시네마틱 프레임
+  const barGrad = ctx.createLinearGradient(0, canvas.height - 120, 0, canvas.height);
+  barGrad.addColorStop(0, 'rgba(15, 23, 42, 0)');
+  barGrad.addColorStop(1, 'rgba(15, 23, 42, 0.88)');
+  ctx.fillStyle = barGrad;
+  ctx.fillRect(0, canvas.height - 120, canvas.width, 120);
+
+  return canvas.toDataURL('image/png');
+}
+
 async function handleGenerateSceneIllustration() {
   if (!currentPet || illustGenerating) return;
   illustGenerating = true;
@@ -1208,21 +1317,35 @@ async function handleGenerateSceneIllustration() {
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (data.error === 'NO_API_KEY') {
-        showToast('⚙️ 설정에서 Gemini API 키를 연결하면 일러스트를 그릴 수 있어요!');
-        document.getElementById('open-settings-btn')?.click();
-      } else {
-        showToast(`일러스트 생성 실패: ${data.message || data.error || res.status}`);
-      }
+      showToast(`일러스트 생성 오류: ${data.message || data.error || res.status}`);
       setSpeechBubble('으앗, 그림 그리는 데 잠깐 문제가 생겼어요! 다시 시도해 볼까요?');
       return;
+    }
+
+    let finalImageUrl = data.imageDataUrl || '';
+    let engineLabel = data.mode === 'gemini' ? 'Gemini AI' : '무료 AI 이미지';
+
+    // 무료 티어 폴백 URL이 내려온 경우 브라우저에서 직접 로드 (실패 시 비주얼 노벨 씬 카드 자동 합성)
+    if (!finalImageUrl && data.fallbackImageUrl) {
+      try {
+        await loadImagePromise(data.fallbackImageUrl, 22000);
+        finalImageUrl = data.fallbackImageUrl;
+      } catch {
+        finalImageUrl = await composeVisualNovelSceneFallback(data);
+        engineLabel = '씬 카드';
+      }
+    }
+
+    if (!finalImageUrl) {
+      finalImageUrl = await composeVisualNovelSceneFallback(data);
+      engineLabel = '씬 카드';
     }
 
     const illustItem = {
       sender: 'illust',
       title: data.title || '우리의 모험 한 장면',
       caption: data.caption || '',
-      imageDataUrl: data.imageDataUrl,
+      imageDataUrl: finalImageUrl,
       created_at: new Date().toISOString(),
     };
 
@@ -1231,7 +1354,6 @@ async function handleGenerateSceneIllustration() {
     saveIllustLocally(currentPet.room_code, illustItem);
     renderChatLog(true);
 
-    // Supabase에는 가벼운 텍스트 로그만 동기화
     insertMessageToDB(
       currentPet.id,
       'system',
@@ -1240,7 +1362,7 @@ async function handleGenerateSceneIllustration() {
 
     setSpeechBubble(`짜잔! "${illustItem.title}" 장면 일러스트가 완성됐어요! ✨`);
     playEmotionReaction('happy');
-    showToast('🎨 대화 장면 일러스트가 완성됐어요!');
+    showToast(`🎨 장면 일러스트 완성! (${engineLabel})`);
   } catch (err) {
     showToast(`일러스트 오류: ${err.message}`);
     setSpeechBubble('네트워크가 불안정해서 그림을 완성하지 못했어요 💧');
