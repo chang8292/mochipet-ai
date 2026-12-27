@@ -1108,18 +1108,32 @@ function toggleDockMenu(type) {
   tray.classList.remove('hidden');
 
   if (type === 'dungeon') {
-    tray.innerHTML = FOREST_STAGES.map(s => `
-      <button type="button" data-stage="${s.stage}" class="sub-action-btn row-btn">
-        <span>🌲 ${s.stage}단계 (${s.reqLv})</span>
-        <span style="color:#2b8a3e">입장</span>
-      </button>
-    `).join('');
+    const realHtml = `
+      <div class="subtray-section-label">🏰 실전 던전 (탑뷰 · D&amp;D 미궁)</div>
+      ${REAL_DUNGEON_FLOORS.map(f => `
+        <button type="button" data-real-floor="${f.floor}" class="sub-action-btn row-btn">
+          <span>🏰 B${f.floor}F (${f.reqLv})</span>
+          <span style="color:#c92a49">탐험</span>
+        </button>
+      `).join('')}
+      <div class="subtray-section-label">🌲 환영의 숲 (고기·가죽 채집)</div>
+      ${FOREST_STAGES.map(s => `
+        <button type="button" data-stage="${s.stage}" class="sub-action-btn row-btn">
+          <span>🌲 ${s.stage}단계 (${s.reqLv})</span>
+          <span style="color:#2b8a3e">사냥</span>
+        </button>
+      `).join('')}
+    `;
+    tray.innerHTML = realHtml;
     tray.querySelectorAll('.sub-action-btn').forEach(sub => {
       sub.addEventListener('click', e => {
         e.stopPropagation();
-        const st = Number(sub.dataset.stage);
         closeAllDockMenus();
-        startDungeonStage(st);
+        if (sub.dataset.realFloor) {
+          startRealDungeon(Number(sub.dataset.realFloor));
+        } else {
+          startDungeonStage(Number(sub.dataset.stage));
+        }
       });
     });
     return;
@@ -1641,6 +1655,7 @@ document.getElementById('save-settings-btn').addEventListener('click', async () 
 
 document.getElementById('switch-pet-btn').addEventListener('click', () => {
   if (dungeon.active) exitDungeonToCamp();
+  if (typeof realDungeon !== 'undefined' && realDungeon.active) exitRealDungeon();
   modal.classList.add('hidden');
   currentPet = null;
   localStorage.removeItem(LOCAL_ROOM_KEY);
@@ -1652,7 +1667,13 @@ document.getElementById('switch-pet-btn').addEventListener('click', () => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && currentPet && !isBusy && !dungeon.active) {
+  if (
+    document.visibilityState === 'visible' &&
+    currentPet &&
+    !isBusy &&
+    !dungeon.active &&
+    !(typeof realDungeon !== 'undefined' && realDungeon.active)
+  ) {
     loadAndOpenPet(currentPet.room_code).catch(() => {});
   }
 });

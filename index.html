@@ -274,6 +274,95 @@
       </main>
     </section>
 
+    <!-- ===================== 2-B. 실전 던전 화면 (상단 탑뷰 도트 / 하단 위 조작키 / 하단 아래 D&D 지도) ===================== -->
+    <section id="real-dungeon-view" class="rd-shell hidden" aria-label="실전 던전">
+      <!-- 상단: 바람의 나라 스타일 탑뷰 도트 뷰포트 -->
+      <div class="rd-viewport-wrap">
+        <div class="rd-hud-bar">
+          <div class="rd-hud-left">
+            <span id="rd-floor-title" class="rd-floor-pill">🏰 고대 지하묘지 B1F</span>
+            <div class="rd-bars">
+              <div class="rd-bar-row">
+                <span class="rd-bar-lbl">HP</span>
+                <div class="rd-bar-track"><div id="rd-hp-fill" class="rd-bar-fill fill-hp" style="width:100%"></div></div>
+                <span id="rd-hp-text" class="rd-bar-num">136/136</span>
+              </div>
+              <div class="rd-bar-row">
+                <span class="rd-bar-lbl">MP</span>
+                <div class="rd-bar-track"><div id="rd-mp-fill" class="rd-bar-fill fill-mp" style="width:100%"></div></div>
+                <span id="rd-mp-text" class="rd-bar-num">60/60</span>
+              </div>
+            </div>
+          </div>
+          <div class="rd-hud-right">
+            <span class="rd-gold-pill">💰 <strong id="rd-gold-val">50</strong></span>
+            <button id="rd-btn-exit" type="button" class="rd-exit-btn">🚪 귀환</button>
+          </div>
+        </div>
+
+        <canvas id="rd-topdown-canvas" width="360" height="216" class="rd-topdown-canvas pixel-art"></canvas>
+
+        <!-- 층 정복 오버레이 -->
+        <div id="rd-clear-overlay" class="dungeon-clear-overlay hidden">
+          <div class="pixel-card clear-card">
+            <h3 id="rd-clear-title">🏰 고대 지하묘지 B1F 정복!</h3>
+            <p id="rd-clear-summary" class="clear-loot"></p>
+            <div class="clear-actions">
+              <button id="rd-btn-clear-camp" type="button" class="pixel-btn pixel-btn-ghost">🏕️ 귀환하기</button>
+              <button id="rd-btn-clear-next" type="button" class="pixel-btn pixel-btn-primary">⬇️ 다음 층으로</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단: 위쪽 십자 조작키 & 공격 버튼 + 아래쪽 D&D 4각형 룸·통로 지도 -->
+      <div class="rd-lower-panel">
+        <!-- 지도 위쪽: 십자 조작키 + 공격/스킬/포션 버튼 -->
+        <div class="rd-controls-bar">
+          <div class="rd-dpad" aria-label="십자 이동 조작키">
+            <button id="rd-btn-up" type="button" class="dpad-btn dpad-up" aria-label="위로 이동">▲</button>
+            <button id="rd-btn-left" type="button" class="dpad-btn dpad-left" aria-label="왼쪽 이동">◀</button>
+            <div class="dpad-center" aria-hidden="true"></div>
+            <button id="rd-btn-right" type="button" class="dpad-btn dpad-right" aria-label="오른쪽 이동">▶</button>
+            <button id="rd-btn-down" type="button" class="dpad-btn dpad-down" aria-label="아래로 이동">▼</button>
+          </div>
+
+          <div class="rd-action-cluster">
+            <div class="rd-sub-actions">
+              <button id="rd-btn-potion" type="button" class="rd-sub-btn" title="회복 포션 (단축키 C)">
+                🧪 <span id="rd-potion-count">1</span>
+              </button>
+              <button id="rd-btn-skill" type="button" class="rd-sub-btn rd-skill-btn" title="회전 검기 MP 12 (단축키 X)">
+                ⚡ 검기
+              </button>
+            </div>
+            <button id="rd-btn-attack" type="button" class="rd-attack-btn" title="기본 베기 (단축키 Space)">
+              <span class="rd-atk-icon">⚔️</span>
+              <span class="rd-atk-lbl">공격</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 하단 아래쪽: D&D 스타일 4각형 룸·통로 던전 지도 -->
+        <div class="rd-map-section">
+          <div class="rd-map-header">
+            <span class="rd-map-title">🗺️ D&amp;D 던전 지도</span>
+            <span id="rd-map-status" class="rd-map-status">방 1/7 · 💀 보스 탐색 중</span>
+          </div>
+          <div class="rd-map-canvas-wrap">
+            <canvas id="rd-minimap-canvas" width="380" height="210" class="rd-minimap-canvas pixel-art"></canvas>
+          </div>
+          <div class="rd-map-legend">
+            <span><i class="lg-dot lg-player"></i>나</span>
+            <span><i class="lg-dot lg-mob"></i>몬스터</span>
+            <span><i class="lg-dot lg-chest"></i>보물</span>
+            <span><i class="lg-dot lg-fountain"></i>샘</span>
+            <span><i class="lg-dot lg-boss"></i>보스/계단</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===================== 3. 스탯 · 가방 · 상점 모달 ===================== -->
     <div id="rpg-modal" class="modal-backdrop hidden">
       <div class="pixel-card modal-box">
@@ -430,6 +519,7 @@
   </div>
 
   <script src="./rpg-data.js"></script>
+  <script src="./real-dungeon.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
