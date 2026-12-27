@@ -270,9 +270,52 @@ const RD_TILE = {
 
 const RD_MAP_W = 40;
 const RD_MAP_H = 26;
-const RD_TILE_PX = 24;
-const RD_VIEW_W = 360;
-const RD_VIEW_H = 216;
+const RD_TILE_PX = 40;
+const RD_VIEW_W = 600;
+const RD_VIEW_H = 360;
+
+// ==================== 나노바나나 도트 스프라이트 캐시 & 프리로더 ====================
+const RD_SPRITE_CACHE = {};
+const RD_MONSTER_SPRITE_PATH = {
+  slime: './assets/rd_slime.png',
+  skeleton: './assets/rd_skeleton.png',
+  goblin: './assets/rd_goblin.png',
+  dark_knight: './assets/rd_dark_knight.png',
+  imp: './assets/rd_imp.png',
+  boss_skeleton: './assets/rd_boss_skeleton.png',
+  boss_minotaur: './assets/rd_boss_minotaur.png',
+  boss_abyss: './assets/rd_boss_abyss.png',
+};
+
+function getRdSprite(src) {
+  if (!src) return null;
+  let entry = RD_SPRITE_CACHE[src];
+  if (!entry) {
+    const img = new Image();
+    entry = { img, loaded: false };
+    img.onload = () => { entry.loaded = true; };
+    img.src = src;
+    RD_SPRITE_CACHE[src] = entry;
+  }
+  return entry.loaded ? entry.img : null;
+}
+
+(function preloadRealDungeonSprites() {
+  [
+    ...Object.values(RD_MONSTER_SPRITE_PATH),
+    './assets/rd_merchant.png',
+    './assets/sword_crimson.png',
+    './assets/sword_crimson_w1.png',
+    './assets/sword_crimson_w2.png',
+    './assets/sword_crimson_w3.png',
+    './assets/sword_crimson_w4.png',
+    './assets/sword_crimson_attack.png',
+    './assets/sword_crimson_hit.png',
+    './assets/sword_azure.png',
+    './assets/sword_golden.png',
+    './assets/sword_shadow.png',
+  ].forEach(getRdSprite);
+})();
 
 const realDungeon = {
   active: false,
@@ -299,6 +342,7 @@ const realDungeon = {
     x: 0,
     y: 0,
     dir: 'down',
+    facingX: -1,
     walkPhase: 0,
     moving: false,
     attackTimer: 0,
@@ -577,6 +621,7 @@ function startRealDungeon(floorNum = 1, keepRunState = false) {
     x: startRoom.cx + 0.5,
     y: startRoom.cy + 0.5,
     dir: 'down',
+    facingX: -1,
     walkPhase: 0,
     moving: false,
     attackTimer: 0,
@@ -1048,6 +1093,8 @@ function updateRealDungeon(dt) {
     if (realDungeon.input.right) mx += 1;
 
     if (mx !== 0 || my !== 0) {
+      if (mx < 0) p.facingX = -1;
+      else if (mx > 0) p.facingX = 1;
       if (Math.abs(mx) >= Math.abs(my)) p.dir = mx < 0 ? 'left' : 'right';
       else p.dir = my < 0 ? 'up' : 'down';
 
@@ -1298,13 +1345,13 @@ function renderTopDownViewport() {
 
         if (showFace) {
           ctx.fillStyle = theme.wallFace;
-          ctx.fillRect(sx, sy + 8, T, T - 8);
+          ctx.fillRect(sx, sy + 14, T, T - 14);
           ctx.fillStyle = theme.wallTrim;
-          ctx.fillRect(sx, sy + 8, T, 2);
+          ctx.fillRect(sx, sy + 14, T, 3);
           ctx.fillStyle = 'rgba(0,0,0,0.35)';
-          ctx.fillRect(sx, sy + 16, T, 1);
-          ctx.fillRect(sx + ((tx % 2) ? 10 : 4), sy + 10, 1, 6);
-          ctx.fillRect(sx + ((tx % 2) ? 4 : 16), sy + 17, 1, 7);
+          ctx.fillRect(sx, sy + 27, T, 2);
+          ctx.fillRect(sx + ((tx % 2) ? 18 : 8), sy + 17, 2, 10);
+          ctx.fillRect(sx + ((tx % 2) ? 8 : 26), sy + 29, 2, 11);
         } else {
           ctx.fillStyle = 'rgba(255,255,255,0.04)';
           ctx.fillRect(sx + 1, sy + 1, T - 2, 1);
@@ -1333,32 +1380,32 @@ function renderTopDownViewport() {
       ctx.fillRect(sx + T - 1, sy, 1, T);
       if ((tx * 7 + ty * 13) % 5 === 0) {
         ctx.fillStyle = 'rgba(255,255,255,0.05)';
-        ctx.fillRect(sx + 4, sy + 5, 4, 2);
+        ctx.fillRect(sx + 7, sy + 9, 7, 3);
       }
 
       // 문턱
       if (tile === RD_TILE.DOOR) {
         ctx.fillStyle = '#7c4d2b';
-        ctx.fillRect(sx + 2, sy + 2, T - 4, T - 4);
+        ctx.fillRect(sx + 3, sy + 3, T - 6, T - 6);
         ctx.fillStyle = '#a46b3e';
-        ctx.fillRect(sx + 4, sy + 4, T - 8, T - 8);
+        ctx.fillRect(sx + 7, sy + 7, T - 14, T - 14);
         ctx.fillStyle = '#2d1b0e';
-        ctx.fillRect(sx + 6, sy + 6, T - 12, T - 12);
+        ctx.fillRect(sx + 10, sy + 10, T - 20, T - 20);
       }
 
       // 계단
       if (tile === RD_TILE.STAIRS) {
         ctx.fillStyle = realDungeon.stairsUnlocked ? '#b45309' : '#374151';
-        ctx.fillRect(sx + 2, sy + 2, T - 4, T - 4);
-        for (let step = 0; step < 4; step++) {
+        ctx.fillRect(sx + 3, sy + 3, T - 6, T - 6);
+        for (let step = 0; step < 5; step++) {
           ctx.fillStyle = realDungeon.stairsUnlocked
             ? (step % 2 === 0 ? '#fbbf24' : '#f59e0b')
             : (step % 2 === 0 ? '#6b7280' : '#4b5563');
-          ctx.fillRect(sx + 4 + step * 2, sy + 4 + step * 4, T - 8 - step * 2, 3);
+          ctx.fillRect(sx + 6 + step * 3, sy + 6 + step * 6, T - 12 - step * 3, 5);
         }
         if (!realDungeon.stairsUnlocked) {
           ctx.fillStyle = '#c084fc';
-          ctx.fillRect(sx + 3, sy + 11, T - 6, 2);
+          ctx.fillRect(sx + 5, sy + 18, T - 10, 3);
         }
       }
     }
@@ -1371,68 +1418,68 @@ function renderTopDownViewport() {
     if (sx < -T || sx > RD_VIEW_W + T || sy < -T || sy > RD_VIEW_H + T) continue;
     const st = getTrapState(tr);
     ctx.fillStyle = '#1f2937';
-    ctx.fillRect(sx + 3, sy + 3, T - 6, T - 6);
-    const holes = [[6, 6], [15, 6], [6, 15], [15, 15]];
+    ctx.fillRect(sx + 5, sy + 5, T - 10, T - 10);
+    const holes = [[10, 10], [25, 10], [10, 25], [25, 25]];
     holes.forEach(([hx, hy]) => {
       if (st === 0) {
         ctx.fillStyle = '#090d16';
-        ctx.fillRect(sx + hx, sy + hy, 3, 3);
+        ctx.fillRect(sx + hx, sy + hy, 5, 5);
       } else if (st === 1) {
         ctx.fillStyle = '#fb923c';
-        ctx.fillRect(sx + hx, sy + hy, 3, 3);
+        ctx.fillRect(sx + hx, sy + hy, 5, 5);
       } else {
         ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(sx + hx, sy + hy - 4, 3, 7);
+        ctx.fillRect(sx + hx, sy + hy - 7, 5, 12);
         ctx.fillStyle = '#ef4444';
-        ctx.fillRect(sx + hx + 1, sy + hy - 5, 1, 2);
+        ctx.fillRect(sx + hx + 1, sy + hy - 9, 3, 3);
       }
     });
   }
 
   // 3. 벽 횃불
-  const flicker = Math.sin(realDungeon.animTime * 14) * 1.5;
+  const flicker = Math.sin(realDungeon.animTime * 14) * 2.2;
   for (const t of realDungeon.torches) {
     const sx = t.x * T - camX + T / 2;
-    const sy = t.y * T - camY + 15;
-    if (sx < -40 || sx > RD_VIEW_W + 40 || sy < -40 || sy > RD_VIEW_H + 40) continue;
+    const sy = t.y * T - camY + 24;
+    if (sx < -64 || sx > RD_VIEW_W + 64 || sy < -64 || sy > RD_VIEW_H + 64) continue;
 
-    const grad = ctx.createRadialGradient(sx, sy, 2, sx, sy, 34 + flicker);
+    const grad = ctx.createRadialGradient(sx, sy, 4, sx, sy, 56 + flicker);
     grad.addColorStop(0, 'rgba(255, 190, 80, 0.30)');
     grad.addColorStop(1, 'rgba(255, 140, 40, 0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(sx - 38, sy - 38, 76, 76);
+    ctx.fillRect(sx - 64, sy - 64, 128, 128);
 
     ctx.fillStyle = '#78350f';
-    ctx.fillRect(sx - 2, sy, 4, 6);
+    ctx.fillRect(sx - 3, sy, 6, 10);
     ctx.fillStyle = '#f97316';
-    ctx.fillRect(sx - 3, sy - 4, 6, 5);
+    ctx.fillRect(sx - 5, sy - 7, 10, 8);
     ctx.fillStyle = '#fde047';
-    ctx.fillRect(sx - 2, sy - 5 + (flicker > 0 ? -1 : 0), 4, 3);
+    ctx.fillRect(sx - 3, sy - 9 + (flicker > 0 ? -2 : 0), 6, 5);
   }
 
-  // 4. 특수 방 오브젝트 (보물 상자 / 치유의 샘 / 축복의 제단 / 수련석 / 상인)
+  // 4. 특수 방 오브젝트 (보물 상자 / 치유의 샘 / 축복의 제단 / 수련석 / 지하 상인)
   for (const c of realDungeon.chests) {
     const sx = Math.round(c.x * T - camX);
     const sy = Math.round(c.y * T - camY);
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.fillRect(sx - 8, sy + 4, 16, 4);
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.fillRect(sx - 13, sy + 6, 26, 6);
     ctx.fillStyle = c.opened ? '#5c4033' : '#92400e';
-    ctx.fillRect(sx - 8, sy - 6, 16, 11);
+    ctx.fillRect(sx - 13, sy - 10, 26, 18);
     ctx.fillStyle = c.opened ? '#3f2a1d' : '#f59e0b';
-    ctx.fillRect(sx - 8, sy - 6, 16, 3);
-    ctx.fillRect(sx - 2, sy - 3, 4, 4);
+    ctx.fillRect(sx - 13, sy - 10, 26, 5);
+    ctx.fillRect(sx - 3, sy - 4, 6, 7);
   }
 
   for (const f of realDungeon.fountains) {
     const sx = Math.round(f.x * T - camX);
     const sy = Math.round(f.y * T - camY);
     ctx.fillStyle = '#64748b';
-    ctx.fillRect(sx - 9, sy - 7, 18, 14);
+    ctx.fillRect(sx - 15, sy - 11, 30, 22);
     ctx.fillStyle = f.used ? '#334155' : '#38bdf8';
-    ctx.fillRect(sx - 6, sy - 4, 12, 8);
+    ctx.fillRect(sx - 10, sy - 7, 20, 14);
     if (!f.used) {
       ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(sx - 2, sy - 2 + Math.round(Math.sin(realDungeon.animTime * 6)), 4, 3);
+      ctx.fillRect(sx - 3, sy - 3 + Math.round(Math.sin(realDungeon.animTime * 6) * 2), 6, 5);
     }
   }
 
@@ -1440,13 +1487,13 @@ function renderTopDownViewport() {
     const sx = Math.round(s.x * T - camX);
     const sy = Math.round(s.y * T - camY);
     ctx.fillStyle = '#475569';
-    ctx.fillRect(sx - 8, sy - 2, 16, 10);
+    ctx.fillRect(sx - 14, sy - 3, 28, 16);
     ctx.fillStyle = s.used ? '#334155' : '#9333ea';
-    ctx.fillRect(sx - 5, sy - 11, 10, 10);
+    ctx.fillRect(sx - 8, sy - 18, 16, 16);
     if (!s.used) {
-      const pulse = Math.round(Math.sin(realDungeon.animTime * 5) * 1.5);
+      const pulse = Math.round(Math.sin(realDungeon.animTime * 5) * 2.5);
       ctx.fillStyle = '#f0abfc';
-      ctx.fillRect(sx - 3, sy - 14 + pulse, 6, 4);
+      ctx.fillRect(sx - 5, sy - 23 + pulse, 10, 6);
     }
   }
 
@@ -1454,10 +1501,10 @@ function renderTopDownViewport() {
     const sx = Math.round(m.x * T - camX);
     const sy = Math.round(m.y * T - camY);
     ctx.fillStyle = '#334155';
-    ctx.fillRect(sx - 6, sy - 12, 12, 18);
+    ctx.fillRect(sx - 10, sy - 20, 20, 30);
     ctx.fillStyle = m.used ? '#475569' : '#22d3ee';
-    ctx.fillRect(sx - 2, sy - 9, 4, 10);
-    ctx.fillRect(sx - 4, sy - 5, 8, 2);
+    ctx.fillRect(sx - 3, sy - 15, 6, 16);
+    ctx.fillRect(sx - 7, sy - 8, 14, 3);
   }
 
   for (const npc of realDungeon.merchants) {
@@ -1465,24 +1512,29 @@ function renderTopDownViewport() {
     const sy = Math.round(npc.y * T - camY);
     // 모닥불
     ctx.fillStyle = '#78350f';
-    ctx.fillRect(sx - 14, sy + 1, 8, 4);
+    ctx.fillRect(sx - 28, sy + 4, 14, 6);
     ctx.fillStyle = '#f97316';
-    ctx.fillRect(sx - 13, sy - 4, 6, 6);
+    ctx.fillRect(sx - 26, sy - 5, 10, 10);
     ctx.fillStyle = '#fde047';
-    ctx.fillRect(sx - 12, sy - 5 + (flicker > 0 ? -1 : 0), 4, 3);
-    // 상인 NPC
+    ctx.fillRect(sx - 24, sy - 7 + (flicker > 0 ? -2 : 0), 6, 5);
+    // 상인 NPC (나노바나나 도트 스프라이트)
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fillRect(sx - 5, sy + 5, 10, 4);
-    ctx.fillStyle = '#15803d';
-    ctx.fillRect(sx - 6, sy - 4, 12, 10);
-    ctx.fillStyle = '#166534';
-    ctx.fillRect(sx - 5, sy - 12, 10, 8);
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(sx - 3, sy - 9, 6, 4);
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 10, 14, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const merchImg = getRdSprite('./assets/rd_merchant.png');
+    if (merchImg) {
+      const drawH = 50;
+      const drawW = Math.round(drawH * (merchImg.naturalWidth / merchImg.naturalHeight));
+      ctx.drawImage(merchImg, Math.round(sx - drawW / 2), Math.round(sy + 12 - drawH), drawW, drawH);
+    } else {
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(sx - 10, sy - 10, 20, 20);
+    }
     ctx.fillStyle = '#4ade80';
-    ctx.font = 'bold 8px monospace';
+    ctx.font = 'bold 11px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('상인', sx, sy - 14);
+    ctx.fillText('🧙 상인', sx, sy - 42);
   }
 
   // 5. Y-정렬 엔티티
@@ -1507,30 +1559,30 @@ function renderTopDownViewport() {
     ctx.save();
     ctx.translate(sx, sy);
     ctx.strokeStyle = s.isSkill ? `rgba(116, 192, 252, ${alpha})` : `rgba(255, 255, 255, ${alpha})`;
-    ctx.lineWidth = s.isSkill ? 4 : 3;
+    ctx.lineWidth = s.isSkill ? 6 : 4.5;
     ctx.beginPath();
-    if (s.isSkill) ctx.arc(0, 0, 26 + (1 - alpha) * 14, 0, Math.PI * 2);
-    else ctx.arc(0, 0, 17, s.angle - 1.05, s.angle + 1.05);
+    if (s.isSkill) ctx.arc(0, 0, 44 + (1 - alpha) * 24, 0, Math.PI * 2);
+    else ctx.arc(0, 0, 28, s.angle - 1.1, s.angle + 1.1);
     ctx.stroke();
     ctx.restore();
   }
 
   // 7. 플로팅 텍스트
-  ctx.font = 'bold 10px monospace';
+  ctx.font = 'bold 14px monospace';
   ctx.textAlign = 'center';
   for (const f of realDungeon.floats) {
     const sx = Math.round(f.x * T - camX);
     const sy = Math.round(f.y * T - camY);
-    ctx.fillStyle = 'rgba(0,0,0,0.85)';
-    ctx.fillText(f.text, sx + 1, sy + 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.88)';
+    ctx.fillText(f.text, sx + 1.5, sy + 1.5);
     ctx.fillStyle = f.color;
     ctx.fillText(f.text, sx, sy);
   }
 
   // 8. 분위기 비네트
   const vig = ctx.createRadialGradient(
-    RD_VIEW_W / 2, RD_VIEW_H / 2, 55,
-    RD_VIEW_W / 2, RD_VIEW_H / 2, 200
+    RD_VIEW_W / 2, RD_VIEW_H / 2, 100,
+    RD_VIEW_W / 2, RD_VIEW_H / 2, 340
   );
   vig.addColorStop(0, 'rgba(0,0,0,0)');
   vig.addColorStop(1, 'rgba(5,6,12,0.52)');
@@ -1538,119 +1590,105 @@ function renderTopDownViewport() {
   ctx.fillRect(0, 0, RD_VIEW_W, RD_VIEW_H);
 }
 
+function getHeroDungeonSprite() {
+  const p = realDungeon.player;
+  const cls = currentPet?.appearance || 'crimson';
+  if (cls === 'crimson') {
+    if (p.hitFlash > 0) return getRdSprite('./assets/sword_crimson_hit.png');
+    if (p.attackTimer > 0) return getRdSprite('./assets/sword_crimson_attack.png');
+    if (p.moving) {
+      const idx = (Math.floor(p.walkPhase * 0.7) % 4) + 1;
+      return getRdSprite(`./assets/sword_crimson_w${idx}.png`) || getRdSprite('./assets/sword_crimson.png');
+    }
+    return getRdSprite('./assets/sword_crimson.png');
+  }
+  return getRdSprite(`./assets/sword_${cls}.png`) || getRdSprite('./assets/sword_crimson.png');
+}
+
 function drawTopDownPlayer(ctx, sx, sy) {
   const p = realDungeon.player;
-  const pal = RD_CLASS_PALETTE[currentPet?.appearance] || RD_CLASS_PALETTE.crimson;
-  const bob = p.moving ? Math.round(Math.sin(p.walkPhase) * 1.5) : 0;
+  const bob = p.moving ? Math.round(Math.sin(p.walkPhase) * 2.5) : Math.round(Math.sin(realDungeon.animTime * 3.5) * 1);
 
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(sx - 6, sy + 5, 12, 4);
+  // 바닥 그림자
+  ctx.fillStyle = 'rgba(0,0,0,0.48)';
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + 11, 14, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
 
-  const flash = p.hitFlash > 0;
-
-  ctx.fillStyle = flash ? '#ffffff' : pal.cape;
-  ctx.fillRect(sx - 6, sy - 4 + bob, 12, 10);
-
-  ctx.fillStyle = flash ? '#ffffff' : pal.armor;
-  ctx.fillRect(sx - 5, sy - 3 + bob, 10, 8);
-  ctx.fillStyle = flash ? '#ffffff' : pal.trim;
-  ctx.fillRect(sx - 5, sy + 1 + bob, 10, 2);
-
-  const step = p.moving ? Math.round(Math.sin(p.walkPhase) * 2) : 0;
-  ctx.fillStyle = '#1f2937';
-  ctx.fillRect(sx - 4, sy + 5 + (step > 0 ? -1 : 0), 3, 3);
-  ctx.fillRect(sx + 1, sy + 5 + (step < 0 ? -1 : 0), 3, 3);
-
-  ctx.fillStyle = flash ? '#ffffff' : '#fde68a';
-  ctx.fillRect(sx - 4, sy - 11 + bob, 8, 7);
-  ctx.fillStyle = flash ? '#ffffff' : pal.hair;
-  ctx.fillRect(sx - 5, sy - 13 + bob, 10, 4);
-  if (p.dir === 'up') {
-    ctx.fillRect(sx - 5, sy - 10 + bob, 10, 5);
-  } else {
-    ctx.fillStyle = '#111827';
-    if (p.dir === 'left') ctx.fillRect(sx - 3, sy - 8 + bob, 2, 2);
-    else if (p.dir === 'right') ctx.fillRect(sx + 1, sy - 8 + bob, 2, 2);
-    else {
-      ctx.fillRect(sx - 3, sy - 8 + bob, 2, 2);
-      ctx.fillRect(sx + 1, sy - 8 + bob, 2, 2);
-    }
+  const img = getHeroDungeonSprite();
+  if (img) {
+    const drawH = p.attackTimer > 0 ? 58 : 54;
+    const drawW = Math.round(drawH * (img.naturalWidth / img.naturalHeight));
+    const flipX = p.facingX > 0 ? -1 : 1; // 원본 스프라이트가 왼쪽을 바라보므로 오른쪽 이동 시 좌우 반전
+    ctx.save();
+    ctx.translate(sx, sy + 13 + bob);
+    ctx.scale(flipX, 1);
+    if (p.hitFlash > 0) ctx.filter = 'brightness(2.3)';
+    ctx.drawImage(img, Math.round(-drawW / 2), -drawH, drawW, drawH);
+    ctx.restore();
+    return;
   }
 
-  ctx.fillStyle = pal.blade;
-  const swing = p.attackTimer > 0 ? 4 : 0;
-  if (p.dir === 'right') ctx.fillRect(sx + 5, sy - 2 + bob, 7 + swing, 3);
-  else if (p.dir === 'left') ctx.fillRect(sx - 12 - swing, sy - 2 + bob, 7 + swing, 3);
-  else if (p.dir === 'up') ctx.fillRect(sx + 4, sy - 13 - swing, 3, 9 + swing);
-  else ctx.fillRect(sx + 5, sy - 1 + bob, 3, 8 + swing);
+  // 로딩 중 폴백
+  const pal = RD_CLASS_PALETTE[currentPet?.appearance] || RD_CLASS_PALETTE.crimson;
+  ctx.fillStyle = pal.cape;
+  ctx.fillRect(sx - 10, sy - 14 + bob, 20, 24);
 }
 
 function drawTopDownMonster(ctx, m, sx, sy) {
-  const scale = m.isBoss ? 1.45 : 1;
-  const w = Math.round(14 * scale);
-  const bob = Math.round(Math.sin(realDungeon.animTime * 6 + m.x) * 1.2);
-  const flash = m.hitFlash > 0;
+  const bob = Math.round(Math.sin(realDungeon.animTime * 6 + m.x) * (m.isBoss ? 2.5 : 2));
+  const shadowRx = m.isBoss ? 24 : 14;
 
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(sx - w / 2, sy + Math.round(4 * scale), w, 4);
+  // 바닥 그림자
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + 11, shadowRx, m.isBoss ? 8 : 5, 0, 0, Math.PI * 2);
+  ctx.fill();
 
-  if (m.kind === 'slime') {
-    ctx.fillStyle = flash ? '#ffffff' : '#20c997';
-    ctx.fillRect(sx - 6, sy - 5 + bob, 12, 9);
-    ctx.fillRect(sx - 4, sy - 7 + bob, 8, 2);
-    ctx.fillStyle = '#0b7285';
-    ctx.fillRect(sx - 3, sy - 2 + bob, 2, 2);
-    ctx.fillRect(sx + 1, sy - 2 + bob, 2, 2);
-  } else if (m.kind === 'skeleton' || m.kind === 'boss_skeleton') {
-    ctx.fillStyle = flash ? '#ffffff' : '#f1f3f5';
-    ctx.fillRect(sx - Math.round(5 * scale), sy - Math.round(11 * scale) + bob, Math.round(10 * scale), Math.round(8 * scale));
-    ctx.fillStyle = '#212529';
-    ctx.fillRect(sx - Math.round(3 * scale), sy - Math.round(8 * scale) + bob, 2, 2);
-    ctx.fillRect(sx + Math.round(1 * scale), sy - Math.round(8 * scale) + bob, 2, 2);
-    ctx.fillStyle = flash ? '#ffffff' : '#adb5bd';
-    ctx.fillRect(sx - Math.round(4 * scale), sy - Math.round(3 * scale) + bob, Math.round(8 * scale), Math.round(7 * scale));
-    if (m.isBoss) {
-      ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(sx - 6, sy - Math.round(14 * scale) + bob, 12, 3);
-    }
-  } else if (m.kind === 'goblin') {
-    ctx.fillStyle = flash ? '#ffffff' : '#40c057';
-    ctx.fillRect(sx - 5, sy - 10 + bob, 10, 7);
-    ctx.fillStyle = '#e03131';
-    ctx.fillRect(sx - 5, sy - 11 + bob, 10, 2);
-    ctx.fillStyle = '#5c4033';
-    ctx.fillRect(sx - 4, sy - 3 + bob, 8, 7);
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(sx - 3, sy - 7 + bob, 2, 2);
-    ctx.fillRect(sx + 1, sy - 7 + bob, 2, 2);
-  } else if (m.kind === 'dark_knight' || m.kind === 'boss_abyss') {
-    ctx.fillStyle = flash ? '#ffffff' : (m.isBoss ? '#581c87' : '#343a40');
-    ctx.fillRect(sx - Math.round(6 * scale), sy - Math.round(11 * scale) + bob, Math.round(12 * scale), Math.round(15 * scale));
-    ctx.fillStyle = '#ff6b6b';
-    ctx.fillRect(sx - 3, sy - Math.round(8 * scale) + bob, 6, 2);
-    if (m.isBoss) {
-      ctx.fillStyle = '#e879f9';
-      ctx.fillRect(sx - 8, sy - Math.round(14 * scale) + bob, 3, 5);
-      ctx.fillRect(sx + 5, sy - Math.round(14 * scale) + bob, 3, 5);
-    }
-  } else {
-    ctx.fillStyle = flash ? '#ffffff' : (m.kind === 'boss_minotaur' ? '#7c2d12' : '#c92a2a');
-    ctx.fillRect(sx - Math.round(6 * scale), sy - Math.round(11 * scale) + bob, Math.round(12 * scale), Math.round(15 * scale));
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(sx - Math.round(7 * scale), sy - Math.round(14 * scale) + bob, 3, 4);
-    ctx.fillRect(sx + Math.round(4 * scale), sy - Math.round(14 * scale) + bob, 3, 4);
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(sx - 3, sy - Math.round(8 * scale) + bob, 2, 2);
-    ctx.fillRect(sx + 1, sy - Math.round(8 * scale) + bob, 2, 2);
+  // 보스 바닥 오라
+  if (m.isBoss) {
+    ctx.strokeStyle = 'rgba(232, 121, 249, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 11, shadowRx + 6, 10, 0, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
-  const barW = m.isBoss ? 28 : 16;
-  const barY = sy - Math.round(16 * scale) + bob;
-  ctx.fillStyle = 'rgba(0,0,0,0.75)';
-  ctx.fillRect(sx - barW / 2 - 1, barY - 1, barW + 2, 4);
+  const spritePath = RD_MONSTER_SPRITE_PATH[m.kind];
+  const img = getRdSprite(spritePath);
+  const targetH = m.isBoss ? 84 : (m.kind === 'slime' ? 36 : 48);
+
+  if (img) {
+    const drawW = Math.round(targetH * (img.naturalWidth / img.naturalHeight));
+    // 원본 몬스터 스프라이트가 왼쪽을 향하므로 플레이어가 오른쪽에 있으면 좌우 반전
+    const faceRight = realDungeon.player.x > m.x;
+    ctx.save();
+    ctx.translate(sx, sy + 13 + bob);
+    if (faceRight) ctx.scale(-1, 1);
+    if (m.hitFlash > 0) ctx.filter = 'brightness(2.4)';
+    ctx.drawImage(img, Math.round(-drawW / 2), -targetH, drawW, targetH);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = m.hitFlash > 0 ? '#ffffff' : (m.isBoss ? '#9333ea' : '#ef4444');
+    ctx.fillRect(sx - 12, sy - 20 + bob, 24, 28);
+  }
+
+  // HP 바 (+ 보스 이름표)
+  const barW = m.isBoss ? 56 : 30;
+  const barY = sy + 10 - targetH - 8 + bob;
+  if (m.isBoss) {
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.85)';
+    ctx.fillText(`👑 ${m.name}`, sx + 1, barY - 4);
+    ctx.fillStyle = '#f5d0fe';
+    ctx.fillText(`👑 ${m.name}`, sx, barY - 5);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.8)';
+  ctx.fillRect(sx - barW / 2 - 1, barY - 1, barW + 2, 6);
   ctx.fillStyle = m.isBoss ? '#c084fc' : '#fa5252';
   const pct = Math.max(0, m.hp / m.maxHp);
-  ctx.fillRect(sx - barW / 2, barY, Math.round(barW * pct), 2);
+  ctx.fillRect(sx - barW / 2, barY, Math.round(barW * pct), 4);
 }
 
 // ==================== 하단: D&D 스타일 4각형 룸 + 통로 지도 렌더러 ====================
