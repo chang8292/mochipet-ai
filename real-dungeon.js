@@ -300,24 +300,9 @@ function getRdSprite(src) {
   return entry.loaded ? entry.img : null;
 }
 
-const RD_HERO_8DIR_SRC = './assets/hero_crimson_8dir.png';
-const RD_HERO_8DIR_CELL_W = 128;
-const RD_HERO_8DIR_CELL_H = 144;
-const RD_DIR8_ROW = {
-  down: 0,      // 1열: 정면(남)
-  downLeft: 1,  // 2열: 좌하단(남서)
-  left: 2,      // 3열: 왼쪽(서) - 2번 시트 적용
-  upLeft: 3,    // 4열: 좌상단(북서)
-  up: 4,        // 5열: 뒷모습(북)
-  upRight: 5,   // 6열: 우상단(북동)
-  right: 6,     // 7열: 오른쪽(동) - 2번 시트 적용
-  downRight: 7, // 8열: 우하단(남동)
-};
-
 (function preloadRealDungeonSprites() {
   [
     ...Object.values(RD_MONSTER_SPRITE_PATH),
-    RD_HERO_8DIR_SRC,
     './assets/rd_merchant.png',
     './assets/sword_crimson.png',
     './assets/sword_crimson_w1.png',
@@ -357,7 +342,6 @@ const realDungeon = {
     x: 0,
     y: 0,
     dir: 'down',
-    dir8: 'down',
     facingX: -1,
     walkPhase: 0,
     moving: false,
@@ -637,7 +621,6 @@ function startRealDungeon(floorNum = 1, keepRunState = false) {
     x: startRoom.cx + 0.5,
     y: startRoom.cy + 0.5,
     dir: 'down',
-    dir8: 'down',
     facingX: -1,
     walkPhase: 0,
     moving: false,
@@ -896,17 +879,12 @@ function triggerRealDungeonAttack(isSkill = false) {
     p.attackTimer = 0.2;
   }
 
-  const invSqrt2 = 0.7071;
   const dirVec = {
-    up:        { dx: 0,         dy: -1,        angle: -Math.PI / 2 },
-    down:      { dx: 0,         dy: 1,         angle: Math.PI / 2 },
-    left:      { dx: -1,        dy: 0,         angle: Math.PI },
-    right:     { dx: 1,         dy: 0,         angle: 0 },
-    upLeft:    { dx: -invSqrt2, dy: -invSqrt2, angle: -3 * Math.PI / 4 },
-    upRight:   { dx: invSqrt2,  dy: -invSqrt2, angle: -Math.PI / 4 },
-    downLeft:  { dx: -invSqrt2, dy: invSqrt2,  angle: 3 * Math.PI / 4 },
-    downRight: { dx: invSqrt2,  dy: invSqrt2,  angle: Math.PI / 4 },
-  }[p.dir8 || p.dir] || { dx: 0, dy: 1, angle: Math.PI / 2 };
+    up: { dx: 0, dy: -1, angle: -Math.PI / 2 },
+    down: { dx: 0, dy: 1, angle: Math.PI / 2 },
+    left: { dx: -1, dy: 0, angle: Math.PI },
+    right: { dx: 1, dy: 0, angle: 0 },
+  }[p.dir];
 
   realDungeon.slashes.push({
     x: p.x + (isSkill ? 0 : dirVec.dx * 0.65),
@@ -1119,15 +1097,6 @@ function updateRealDungeon(dt) {
       else if (mx > 0) p.facingX = 1;
       if (Math.abs(mx) >= Math.abs(my)) p.dir = mx < 0 ? 'left' : 'right';
       else p.dir = my < 0 ? 'up' : 'down';
-
-      if (mx < 0 && my > 0) p.dir8 = 'downLeft';
-      else if (mx < 0 && my < 0) p.dir8 = 'upLeft';
-      else if (mx > 0 && my < 0) p.dir8 = 'upRight';
-      else if (mx > 0 && my > 0) p.dir8 = 'downRight';
-      else if (mx < 0) p.dir8 = 'left';
-      else if (mx > 0) p.dir8 = 'right';
-      else if (my < 0) p.dir8 = 'up';
-      else p.dir8 = 'down';
 
       const len = Math.hypot(mx, my);
       const speed = 4.35;
@@ -1638,40 +1607,13 @@ function getHeroDungeonSprite() {
 
 function drawTopDownPlayer(ctx, sx, sy) {
   const p = realDungeon.player;
-  const cls = currentPet?.appearance || 'crimson';
-  const bob = p.moving ? Math.round(Math.sin(p.walkPhase) * 2) : Math.round(Math.sin(realDungeon.animTime * 3.5) * 1);
+  const bob = p.moving ? Math.round(Math.sin(p.walkPhase) * 2.5) : Math.round(Math.sin(realDungeon.animTime * 3.5) * 1);
 
   // 바닥 그림자
   ctx.fillStyle = 'rgba(0,0,0,0.48)';
   ctx.beginPath();
   ctx.ellipse(sx, sy + 11, 14, 5.5, 0, 0, Math.PI * 2);
   ctx.fill();
-
-  // 홍련 검사: 8방향 이동 시트 우선 사용 (공격/피격 모션은 전용 스프라이트 유지)
-  if (cls === 'crimson' && p.attackTimer <= 0 && p.hitFlash <= 0) {
-    const sheet = getRdSprite(RD_HERO_8DIR_SRC);
-    if (sheet) {
-      const row = RD_DIR8_ROW[p.dir8] ?? RD_DIR8_ROW[p.dir] ?? 0;
-      const col = p.moving ? (Math.floor(p.walkPhase * 0.72) % 2) : 0;
-      const drawW = 54;
-      const drawH = Math.round(drawW * (RD_HERO_8DIR_CELL_H / RD_HERO_8DIR_CELL_W));
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(
-        sheet,
-        col * RD_HERO_8DIR_CELL_W,
-        row * RD_HERO_8DIR_CELL_H,
-        RD_HERO_8DIR_CELL_W,
-        RD_HERO_8DIR_CELL_H,
-        Math.round(sx - drawW / 2),
-        Math.round(sy + 14 + bob - drawH),
-        drawW,
-        drawH
-      );
-      ctx.restore();
-      return;
-    }
-  }
 
   const img = getHeroDungeonSprite();
   if (img) {
@@ -1688,7 +1630,7 @@ function drawTopDownPlayer(ctx, sx, sy) {
   }
 
   // 로딩 중 폴백
-  const pal = RD_CLASS_PALETTE[cls] || RD_CLASS_PALETTE.crimson;
+  const pal = RD_CLASS_PALETTE[currentPet?.appearance] || RD_CLASS_PALETTE.crimson;
   ctx.fillStyle = pal.cape;
   ctx.fillRect(sx - 10, sy - 14 + bob, 20, 24);
 }
