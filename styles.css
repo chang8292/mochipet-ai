@@ -1360,3 +1360,45 @@ button, input, textarea, select { font: inherit; color: inherit; }
   margin-top: 0;
 }
 
+.rd-buff-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rd-buff-pill {
+  background: rgba(88, 28, 135, 0.88);
+  border: 1px solid #c084fc;
+  color: #f5d0fe;
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+.rd-merchant-card {
+  width: min(300px, 90%);
+  color: var(--text);
+}
+.rd-merchant-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.rd-merchant-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0;
+}
+.rd-shop-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 10px;
+}
+.rd-map-legend {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+

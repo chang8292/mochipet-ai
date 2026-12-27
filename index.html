@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>도트 검사키우기 — 시즌1 AI RPG</title>
   <meta name="description" content="리니지M 스타일 스탯과 환영의 숲 벨트스크롤 자동전투, 타이밍 공격을 즐기는 도트 AI 검사키우기" />
-  <link rel="stylesheet" href="./styles.css?v=20261227a" />
+  <link rel="stylesheet" href="./styles.css?v=20261227b" />
 </head>
 <body>
   <div id="app">
@@ -293,6 +293,7 @@
                 <span id="rd-mp-text" class="rd-bar-num">60/60</span>
               </div>
             </div>
+            <div id="rd-buff-row" class="rd-buff-row hidden"></div>
           </div>
           <div class="rd-hud-right">
             <span class="rd-gold-pill">💰 <strong id="rd-gold-val">50</strong></span>
@@ -301,6 +302,26 @@
         </div>
 
         <canvas id="rd-topdown-canvas" width="360" height="216" class="rd-topdown-canvas pixel-art"></canvas>
+
+        <!-- 지하 상인 보급 오버레이 -->
+        <div id="rd-merchant-overlay" class="dungeon-clear-overlay hidden">
+          <div class="pixel-card clear-card rd-merchant-card">
+            <h3>🧙 지하 상인의 비밀 보급</h3>
+            <p class="rd-merchant-sub">보유 골드: 💰 <strong id="rd-merchant-gold">0</strong>G</p>
+            <div class="rd-merchant-list">
+              <button id="rd-buy-potion" type="button" class="pixel-btn pixel-btn-ghost rd-shop-btn">
+                <span>🧪 회복 포션 +1</span><strong>30G</strong>
+              </button>
+              <button id="rd-buy-sharpen" type="button" class="pixel-btn pixel-btn-ghost rd-shop-btn">
+                <span>🔥 검날 연마 (공격력 +20%)</span><strong>40G</strong>
+              </button>
+              <button id="rd-buy-heal" type="button" class="pixel-btn pixel-btn-ghost rd-shop-btn">
+                <span>💖 HP/MP 100% 완전 회복</span><strong>50G</strong>
+              </button>
+            </div>
+            <button id="rd-close-merchant" type="button" class="pixel-btn pixel-btn-primary btn-full">계속 탐험하기</button>
+          </div>
+        </div>
 
         <!-- 층 정복 오버레이 -->
         <div id="rd-clear-overlay" class="dungeon-clear-overlay hidden">
@@ -347,17 +368,20 @@
         <div class="rd-map-section">
           <div class="rd-map-header">
             <span class="rd-map-title">🗺️ D&amp;D 던전 지도</span>
-            <span id="rd-map-status" class="rd-map-status">방 1/7 · 💀 보스 탐색 중</span>
+            <span id="rd-map-status" class="rd-map-status">방 1/8 · 💀 보스 탐색</span>
           </div>
           <div class="rd-map-canvas-wrap">
             <canvas id="rd-minimap-canvas" width="380" height="210" class="rd-minimap-canvas pixel-art"></canvas>
           </div>
           <div class="rd-map-legend">
-            <span><i class="lg-dot lg-player"></i>나</span>
-            <span><i class="lg-dot lg-mob"></i>몬스터</span>
-            <span><i class="lg-dot lg-chest"></i>보물</span>
-            <span><i class="lg-dot lg-fountain"></i>샘</span>
-            <span><i class="lg-dot lg-boss"></i>보스/계단</span>
+            <span><b style="color:#fbbf24">$</b>보물</span>
+            <span><b style="color:#38bdf8">+</b>샘</span>
+            <span><b style="color:#c084fc">★</b>제단</span>
+            <span><b style="color:#fb923c">!</b>함정</span>
+            <span><b style="color:#4ade80">M</b>상인</span>
+            <span><b style="color:#f87171">A</b>투기장</span>
+            <span><b style="color:#22d3ee">E</b>수련석</span>
+            <span><b style="color:#f472b6">B</b>보스</span>
           </div>
         </div>
       </div>
@@ -518,8 +542,8 @@
     <div id="toast" class="toast hidden"></div>
   </div>
 
-  <script src="./rpg-data.js?v=20261227a"></script>
-  <script src="./real-dungeon.js?v=20261227a"></script>
-  <script src="./app.js?v=20261227a"></script>
+  <script src="./rpg-data.js?v=20261227b"></script>
+  <script src="./real-dungeon.js?v=20261227b"></script>
+  <script src="./app.js?v=20261227b"></script>
 </body>
 </html>

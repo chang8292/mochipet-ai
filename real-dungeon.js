@@ -1,4 +1,4 @@
-// ==================== 실전 던전: 바람의 나라 탑뷰 + D&D 4각형 룸·통로 미니맵 엔진 ====================
+// ==================== 실전 던전: 바람의 나라 탑뷰 + 기능별 방 프리셋 절차적 생성 + D&D 미니맵 ====================
 
 const REAL_DUNGEON_FLOORS = [
   {
@@ -93,6 +93,102 @@ const REAL_DUNGEON_FLOORS = [
   },
 ];
 
+// ==================== 기능별 특수 방 프리셋 (절차적 생성 풀) ====================
+const RD_ROOM_PRESETS = {
+  start: {
+    id: 'start',
+    label: '입구 방',
+    icon: '🏕️',
+    mapSymbol: 'S',
+    borderColor: '#94a3b8',
+    floorTint: null,
+    discoverMsg: null,
+  },
+  normal: {
+    id: 'normal',
+    label: '전투 방',
+    icon: '⚔️',
+    mapSymbol: '',
+    borderColor: '#cbd5e1',
+    floorTint: null,
+    discoverMsg: null,
+  },
+  boss: {
+    id: 'boss',
+    label: '보스방',
+    icon: '💀',
+    mapSymbol: 'B',
+    borderColor: '#f472b6',
+    floorTint: 'rgba(190, 24, 93, 0.16)',
+    discoverMsg: '⚠️ 보스방 진입! 보스를 처치해 계단을 개방하세요!',
+  },
+  treasure: {
+    id: 'treasure',
+    label: '보물방',
+    icon: '💰',
+    mapSymbol: '$',
+    borderColor: '#fbbf24',
+    floorTint: 'rgba(245, 158, 11, 0.14)',
+    discoverMsg: '✨ 보물방 발견! 황금 상자를 열어보세요!',
+  },
+  fountain: {
+    id: 'fountain',
+    label: '치유의 샘',
+    icon: '💧',
+    mapSymbol: '+',
+    borderColor: '#38bdf8',
+    floorTint: 'rgba(56, 189, 248, 0.14)',
+    discoverMsg: '💧 치유의 샘 발견! HP와 MP를 회복할 수 있어요!',
+  },
+  shrine: {
+    id: 'shrine',
+    label: '축복의 제단',
+    icon: '🔥',
+    mapSymbol: '★',
+    borderColor: '#c084fc',
+    floorTint: 'rgba(168, 85, 247, 0.15)',
+    discoverMsg: '🔥 축복의 제단 발견! 고대 검사의 버프를 받으세요!',
+  },
+  trap: {
+    id: 'trap',
+    label: '가시 함정방',
+    icon: '⚠️',
+    mapSymbol: '!',
+    borderColor: '#fb923c',
+    floorTint: 'rgba(234, 88, 12, 0.13)',
+    discoverMsg: '⚠️ 가시 함정방! 가시가 내려갔을 때 중앙 보물을 노리세요!',
+  },
+  merchant: {
+    id: 'merchant',
+    label: '지하 상인의 방',
+    icon: '🧙',
+    mapSymbol: 'M',
+    borderColor: '#4ade80',
+    floorTint: 'rgba(34, 197, 94, 0.12)',
+    discoverMsg: '🧙 지하 상인의 방! 모닥불 옆 상인에게 보급받으세요!',
+  },
+  ambush: {
+    id: 'ambush',
+    label: '투기장 방',
+    icon: '🏟️',
+    mapSymbol: 'A',
+    borderColor: '#f87171',
+    floorTint: 'rgba(220, 38, 38, 0.16)',
+    discoverMsg: '🏟️ 투기장 방! 적을 전멸시키면 보너스 보물이 나타나요!',
+  },
+  training: {
+    id: 'training',
+    label: '고대 수련석 방',
+    icon: '📜',
+    mapSymbol: 'E',
+    borderColor: '#22d3ee',
+    floorTint: 'rgba(6, 182, 212, 0.14)',
+    discoverMsg: '📜 고대 수련석 발견! 다가가면 대량 경험치를 얻어요!',
+  },
+};
+
+const RD_SPECIAL_ROOM_POOL = ['treasure', 'fountain', 'shrine', 'trap', 'merchant', 'ambush', 'training'];
+
 const RD_MONSTERS = {
   slime: {
     kind: 'slime',
@@ -172,7 +268,7 @@ const RD_TILE = {
   STAIRS: 5,
 };
 
-const RD_MAP_W = 38;
+const RD_MAP_W = 40;
 const RD_MAP_H = 26;
 const RD_TILE_PX = 24;
 const RD_VIEW_W = 360;
@@ -188,12 +284,17 @@ const realDungeon = {
   torches: [],
   chests: [],
   fountains: [],
+  shrines: [],
+  traps: [],
+  merchants: [],
+  monoliths: [],
   monsters: [],
   floats: [],
   slashes: [],
   stairsPos: null,
   stairsUnlocked: false,
   bossDefeated: false,
+  buffs: { atkBonusPct: 0, critBonus: 0, defBonus: 0 },
   player: {
     x: 0,
     y: 0,
@@ -213,18 +314,29 @@ const realDungeon = {
   animTime: 0,
   bindingsReady: false,
   floorClearPromptOpen: false,
+  merchantOpen: false,
+  merchantCooldown: 0,
 };
 
-// ==================== D&D 4각형 룸 + 통로 던전 생성기 ====================
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// ==================== D&D 4각형 룸 + 기능별 방 프리셋 절차적 생성기 ====================
 function generateDnDDungeon(floorNum) {
   const grid = Array.from({ length: RD_MAP_H }, () => Array(RD_MAP_W).fill(RD_TILE.VOID));
   const explored = Array.from({ length: RD_MAP_H }, () => Array(RD_MAP_W).fill(false));
   const rooms = [];
 
-  const targetRooms = 7 + Math.min(2, Math.floor(floorNum / 2));
+  const targetRooms = 8 + Math.min(2, Math.floor(floorNum / 2));
   let attempts = 0;
 
-  while (rooms.length < targetRooms && attempts < 180) {
+  while (rooms.length < targetRooms && attempts < 220) {
     attempts++;
     const w = randInt(5, 8);
     const h = randInt(4, 6);
@@ -247,6 +359,7 @@ function generateDnDDungeon(floorNum) {
       cy: Math.floor(y + h / 2),
       type: 'normal',
       visited: false,
+      ambushCleared: false,
     };
     rooms.push(room);
 
@@ -257,12 +370,11 @@ function generateDnDDungeon(floorNum) {
     }
   }
 
-  // 안전장치: 최소 3개 방 보장
-  if (rooms.length < 3) {
+  if (rooms.length < 4) {
     return generateDnDDungeon(floorNum);
   }
 
-  // 0번 방 = 시작 방, 가장 먼 방 = 보스 방
+  // 0번 방 = 입구 방, 가장 먼 방 = 보스 방
   rooms[0].type = 'start';
   let farthestIdx = 1;
   let maxDist = -1;
@@ -275,17 +387,15 @@ function generateDnDDungeon(floorNum) {
   }
   rooms[farthestIdx].type = 'boss';
 
-  // 보물방 / 회복샘 방 지정
-  const middleIndices = rooms
-    .map((_, idx) => idx)
-    .filter(idx => idx !== 0 && idx !== farthestIdx);
-  if (middleIndices.length > 0) {
-    const tIdx = middleIndices.splice(randInt(0, middleIndices.length - 1), 1)[0];
-    rooms[tIdx].type = 'treasure';
-  }
-  if (middleIndices.length > 0) {
-    const fIdx = middleIndices.splice(randInt(0, middleIndices.length - 1), 1)[0];
-    rooms[fIdx].type = 'fountain';
+  // 나머지 방들에 기능별 특수 방 프리셋을 절차적으로 배치 (중복 없이 4~5종)
+  const middleIndices = shuffleArray(
+    rooms.map((_, idx) => idx).filter(idx => idx !== 0 && idx !== farthestIdx)
+  );
+  const pickedSpecials = shuffleArray(RD_SPECIAL_ROOM_POOL);
+  const specialCount = Math.min(middleIndices.length - 1, Math.min(5, Math.max(4, Math.floor(rooms.length * 0.6))));
+
+  for (let i = 0; i < specialCount && i < pickedSpecials.length; i++) {
+    rooms[middleIndices[i]].type = pickedSpecials[i];
   }
 
   // Prim's MST로 모든 4각형 방을 통로로 연결
@@ -312,8 +422,9 @@ function generateDnDDungeon(floorNum) {
     remaining.delete(bestB);
   }
 
-  // D&D 던전 느낌을 위해 1개의 순환 통로(루프) 추가
-  if (rooms.length >= 5) {
+  // 순환 통로(루프) 1~2개 추가로 D&D 탐험 동선 풍부화
+  const extraLoops = rooms.length >= 7 ? 2 : 1;
+  for (let k = 0; k < extraLoops; k++) {
     const a = randInt(0, rooms.length - 1);
     let closest = -1;
     let cDist = Infinity;
@@ -331,13 +442,9 @@ function generateDnDDungeon(floorNum) {
     let x = rA.cx;
     let y = rA.cy;
     const horizFirst = Math.random() < 0.5;
-
     const stepTile = (nx, ny) => {
-      if (grid[ny][nx] === RD_TILE.VOID) {
-        grid[ny][nx] = RD_TILE.CORRIDOR;
-      }
+      if (grid[ny][nx] === RD_TILE.VOID) grid[ny][nx] = RD_TILE.CORRIDOR;
     };
-
     if (horizFirst) {
       while (x !== rB.cx) { x += Math.sign(rB.cx - x); stepTile(x, y); }
       while (y !== rB.cy) { y += Math.sign(rB.cy - y); stepTile(x, y); }
@@ -349,7 +456,7 @@ function generateDnDDungeon(floorNum) {
 
   edges.forEach(([a, b]) => carveCorridor(rooms[a], rooms[b]));
 
-  // 문(DOOR) 표시: 통로 타일 중 방 바닥과 바로 맞닿는 입구
+  // 문(DOOR) 표시
   for (let y = 1; y < RD_MAP_H - 1; y++) {
     for (let x = 1; x < RD_MAP_W - 1; x++) {
       if (grid[y][x] !== RD_TILE.CORRIDOR) continue;
@@ -363,9 +470,7 @@ function generateDnDDungeon(floorNum) {
         grid[y + 1][x] === RD_TILE.CORRIDOR ||
         grid[y][x - 1] === RD_TILE.CORRIDOR ||
         grid[y][x + 1] === RD_TILE.CORRIDOR;
-      if (adjFloor && adjCorridor) {
-        grid[y][x] = RD_TILE.DOOR;
-      }
+      if (adjFloor && adjCorridor) grid[y][x] = RD_TILE.DOOR;
     }
   }
 
@@ -377,25 +482,20 @@ function generateDnDDungeon(floorNum) {
       for (let dy = -1; dy <= 1 && !touch; dy++) {
         for (let dx = -1; dx <= 1 && !touch; dx++) {
           const t = grid[y + dy][x + dx];
-          if (t === RD_TILE.FLOOR || t === RD_TILE.CORRIDOR || t === RD_TILE.DOOR) {
-            touch = true;
-          }
+          if (t === RD_TILE.FLOOR || t === RD_TILE.CORRIDOR || t === RD_TILE.DOOR) touch = true;
         }
       }
       if (touch) grid[y][x] = RD_TILE.WALL;
     }
   }
 
-  // 횃불 배치 (각 방의 북쪽 벽)
+  // 각 방 북쪽 벽 횃불
   const torches = [];
   rooms.forEach(r => {
     const wallY = r.y - 1;
     if (wallY >= 0) {
-      const candidates = [r.x + 1, r.x + r.w - 2];
-      candidates.forEach(tx => {
-        if (grid[wallY][tx] === RD_TILE.WALL) {
-          torches.push({ x: tx, y: wallY });
-        }
+      [r.x + 1, r.x + r.w - 2].forEach(tx => {
+        if (grid[wallY][tx] === RD_TILE.WALL) torches.push({ x: tx, y: wallY });
       });
     }
   });
@@ -411,7 +511,6 @@ function generateDnDDungeon(floorNum) {
 function getFloorConfig(floorNum) {
   const base = REAL_DUNGEON_FLOORS[Math.min(floorNum - 1, REAL_DUNGEON_FLOORS.length - 1)];
   if (floorNum <= REAL_DUNGEON_FLOORS.length) return base;
-  // B4F 이상 무한 심층 스케일링
   const extra = floorNum - REAL_DUNGEON_FLOORS.length;
   const scale = 1 + extra * 0.35;
   return {
@@ -431,7 +530,7 @@ function getFloorConfig(floorNum) {
 }
 
 // ==================== 실전 던전 입장 / 층 이동 / 귀환 ====================
-function startRealDungeon(floorNum = 1, keepLoot = false) {
+function startRealDungeon(floorNum = 1, keepRunState = false) {
   if (!currentPet) return;
   if (dungeon.active) exitDungeonToCamp();
   if (rpg.hp <= 1) {
@@ -458,12 +557,19 @@ function startRealDungeon(floorNum = 1, keepLoot = false) {
   realDungeon.slashes = [];
   realDungeon.chests = [];
   realDungeon.fountains = [];
+  realDungeon.shrines = [];
+  realDungeon.traps = [];
+  realDungeon.merchants = [];
+  realDungeon.monoliths = [];
   realDungeon.monsters = [];
   realDungeon.floorClearPromptOpen = false;
+  realDungeon.merchantOpen = false;
+  realDungeon.merchantCooldown = 0;
   realDungeon.input = { up: false, down: false, left: false, right: false };
 
-  if (!keepLoot) {
+  if (!keepRunState) {
     realDungeon.loot = { kills: 0, exp: 0, gold: 0, potions: 0 };
+    realDungeon.buffs = { atkBonusPct: 0, critBonus: 0, defBonus: 0 };
   }
 
   const startRoom = gen.rooms[0];
@@ -480,53 +586,102 @@ function startRealDungeon(floorNum = 1, keepLoot = false) {
     hitFlash: 0,
   };
 
-  // 오브젝트 & 몬스터 스폰
+  // 기능별 방 프리셋에 따라 오브젝트 & 몬스터 스폰
   const extraScale = floorNum > 3 ? 1 + (floorNum - 3) * 0.3 : 1;
   gen.rooms.forEach(room => {
-    if (room.type === 'start') return;
+    switch (room.type) {
+      case 'start':
+        break;
 
-    if (room.type === 'treasure') {
-      realDungeon.chests.push({
-        x: room.cx + 0.5,
-        y: room.cy + 0.5,
-        opened: false,
-        gold: randInt(45, 85) * floorNum,
-        potion: 1,
-      });
-      spawnRoomMonsters(room, cfg.pool, 1, extraScale);
-      return;
+      case 'treasure':
+        realDungeon.chests.push({
+          x: room.cx + 0.5,
+          y: room.cy + 0.5,
+          opened: false,
+          gold: randInt(55, 95) * floorNum,
+          potion: 1,
+          bonusExp: 0,
+        });
+        spawnRoomMonsters(room, cfg.pool, 1, extraScale);
+        break;
+
+      case 'fountain':
+        realDungeon.fountains.push({ x: room.cx + 0.5, y: room.cy + 0.5, used: false });
+        spawnRoomMonsters(room, cfg.pool, 1, extraScale);
+        break;
+
+      case 'shrine':
+        realDungeon.shrines.push({ x: room.cx + 0.5, y: room.cy + 0.5, used: false });
+        spawnRoomMonsters(room, cfg.pool, 1, extraScale);
+        break;
+
+      case 'trap': {
+        // 중앙에 보물 상자 + 주변에 주기적 가시 함정 타일 배치
+        realDungeon.chests.push({
+          x: room.cx + 0.5,
+          y: room.cy + 0.5,
+          opened: false,
+          gold: randInt(75, 130) * floorNum,
+          potion: 1,
+          bonusExp: 35 * floorNum,
+        });
+        const offsets = [
+          [-1, -1], [0, -1], [1, -1],
+          [-1, 0],           [1, 0],
+          [-1, 1],  [0, 1],  [1, 1],
+        ];
+        offsets.forEach(([ox, oy], i) => {
+          const tx = room.cx + ox;
+          const ty = room.cy + oy;
+          if (tx > room.x && tx < room.x + room.w - 1 && ty > room.y && ty < room.y + room.h - 1) {
+            realDungeon.traps.push({ x: tx, y: ty, phaseOffset: (i % 2) * 1.4 });
+          }
+        });
+        break;
+      }
+
+      case 'merchant':
+        // 안전한 중립 상인 방 (몬스터 없음)
+        realDungeon.merchants.push({ x: room.cx + 0.5, y: room.cy + 0.5 });
+        break;
+
+      case 'ambush':
+        // 투기장 방: 3~4마리 집중 배치, 전멸 시 보너스 황금 상자 드랍
+        spawnRoomMonsters(room, cfg.pool, randInt(3, 4), extraScale);
+        break;
+
+      case 'training':
+        realDungeon.monoliths.push({
+          x: room.cx + 0.5,
+          y: room.cy + 0.5,
+          used: false,
+          expGain: 80 * floorNum,
+        });
+        spawnRoomMonsters(room, cfg.pool, 1, extraScale);
+        break;
+
+      case 'boss': {
+        const b = cfg.boss;
+        realDungeon.monsters.push({
+          ...b,
+          hp: b.maxHp,
+          x: room.cx + 0.5,
+          y: room.cy + 0.7,
+          roomId: room.id,
+          dir: 'down',
+          attackCd: 0.6,
+          hitFlash: 0,
+          kbX: 0,
+          kbY: 0,
+          aggro: false,
+        });
+        break;
+      }
+
+      default:
+        spawnRoomMonsters(room, cfg.pool, randInt(2, 3), extraScale);
+        break;
     }
-
-    if (room.type === 'fountain') {
-      realDungeon.fountains.push({
-        x: room.cx + 0.5,
-        y: room.cy + 0.5,
-        used: false,
-      });
-      spawnRoomMonsters(room, cfg.pool, 1, extraScale);
-      return;
-    }
-
-    if (room.type === 'boss') {
-      const b = cfg.boss;
-      realDungeon.monsters.push({
-        ...b,
-        hp: b.maxHp,
-        x: room.cx + 0.5,
-        y: room.cy + 0.7,
-        roomId: room.id,
-        dir: 'down',
-        attackCd: 0.6,
-        hitFlash: 0,
-        kbX: 0,
-        kbY: 0,
-        aggro: false,
-      });
-      return;
-    }
-
-    // 일반 전투 방: 2~3마리
-    spawnRoomMonsters(room, cfg.pool, randInt(2, 3), extraScale);
   });
 
   revealAroundPlayer();
@@ -535,6 +690,7 @@ function startRealDungeon(floorNum = 1, keepLoot = false) {
   document.getElementById('game-view').classList.add('hidden');
   document.getElementById('real-dungeon-view').classList.remove('hidden');
   document.getElementById('rd-clear-overlay').classList.add('hidden');
+  document.getElementById('rd-merchant-overlay')?.classList.add('hidden');
   updateRealDungeonHud();
 
   clearInterval(roamInterval);
@@ -542,7 +698,7 @@ function startRealDungeon(floorNum = 1, keepLoot = false) {
   if (realDungeon.rafId) cancelAnimationFrame(realDungeon.rafId);
   realDungeon.rafId = requestAnimationFrame(realDungeonLoop);
 
-  showToast(`🏰 ${cfg.name} 입장! 십자키로 탐험하고 보스를 찾으세요!`);
+  showToast(`🏰 ${cfg.name} 생성 완료! 특수 방들을 탐험해 보세요!`);
 }
 
 function spawnRoomMonsters(room, pool, count, scale = 1) {
@@ -575,6 +731,7 @@ function spawnRoomMonsters(room, pool, count, scale = 1) {
 function exitRealDungeon(reasonMsg = '') {
   if (!realDungeon.active) return;
   realDungeon.active = false;
+  realDungeon.merchantOpen = false;
   realDungeon.input = { up: false, down: false, left: false, right: false };
   if (realDungeon.rafId) {
     cancelAnimationFrame(realDungeon.rafId);
@@ -583,6 +740,7 @@ function exitRealDungeon(reasonMsg = '') {
 
   document.getElementById('real-dungeon-view').classList.add('hidden');
   document.getElementById('rd-clear-overlay').classList.add('hidden');
+  document.getElementById('rd-merchant-overlay')?.classList.add('hidden');
   document.getElementById('game-view').classList.remove('hidden');
 
   updateStatsUI();
@@ -590,7 +748,7 @@ function exitRealDungeon(reasonMsg = '') {
   startPlaygroundRoaming();
 
   const l = realDungeon.loot;
-  if (l.kills > 0 || l.gold > 0) {
+  if (l.kills > 0 || l.gold > 0 || l.exp > 0) {
     const summary = `🏰 실전 던전(${realDungeon.floorCfg?.name || '지하 미궁'}) 탐험 결과: 처치 ${l.kills}마리 · EXP +${l.exp} · 💰 ${l.gold}G` +
       (l.potions > 0 ? ` · 🧪 포션 +${l.potions}` : '');
     appendAndSyncMessage('system', summary);
@@ -623,7 +781,6 @@ function revealAroundPlayer() {
   const ptx = Math.floor(realDungeon.player.x);
   const pty = Math.floor(realDungeon.player.y);
 
-  // 주변 반경 3.5타일 시야 확보
   for (let dy = -3; dy <= 3; dy++) {
     for (let dx = -3; dx <= 3; dx++) {
       if (dx * dx + dy * dy > 13) continue;
@@ -635,7 +792,6 @@ function revealAroundPlayer() {
     }
   }
 
-  // 방에 들어가면 해당 사각형 룸 전체와 외벽을 D&D 지도에 즉시 공개
   const room = getRoomAt(ptx, pty);
   if (room && !room.visited) {
     room.visited = true;
@@ -646,23 +802,21 @@ function revealAroundPlayer() {
         }
       }
     }
-    if (room.type === 'boss' && !realDungeon.bossDefeated) {
-      addRdFloat(realDungeon.player.x, realDungeon.player.y - 0.6, '⚠️ 보스방 진입!', '#ff6b6b');
-    } else if (room.type === 'treasure') {
-      addRdFloat(realDungeon.player.x, realDungeon.player.y - 0.6, '✨ 보물방 발견!', '#ffd43b');
-    } else if (room.type === 'fountain') {
-      addRdFloat(realDungeon.player.x, realDungeon.player.y - 0.6, '💧 치유의 샘 발견!', '#74c0fc');
+    const preset = RD_ROOM_PRESETS[room.type];
+    if (preset && preset.discoverMsg) {
+      addRdFloat(realDungeon.player.x, realDungeon.player.y - 0.65, `${preset.icon} ${preset.label}!`, preset.borderColor);
+      showToast(preset.discoverMsg);
     }
   }
 }
 
 function addRdFloat(x, y, text, color = '#ffffff') {
-  realDungeon.floats.push({ x, y, text, color, life: 0.95, maxLife: 0.95 });
+  realDungeon.floats.push({ x, y, text, color, life: 1.05, maxLife: 1.05 });
 }
 
 // ==================== 전투 (기본 공격 / 검기 스킬 / 포션) ====================
 function triggerRealDungeonAttack(isSkill = false) {
-  if (!realDungeon.active || realDungeon.floorClearPromptOpen) return;
+  if (!realDungeon.active || realDungeon.floorClearPromptOpen || realDungeon.merchantOpen) return;
   const p = realDungeon.player;
 
   if (isSkill) {
@@ -697,6 +851,8 @@ function triggerRealDungeonAttack(isSkill = false) {
   });
 
   const derived = computeDerivedStats(rpg);
+  const atkMult = 1 + (realDungeon.buffs.atkBonusPct || 0) / 100;
+  const critRate = derived.critRate + (realDungeon.buffs.critBonus || 0);
   const reach = isSkill ? 2.15 : 1.55;
   let hitAny = false;
 
@@ -707,7 +863,6 @@ function triggerRealDungeonAttack(isSkill = false) {
     const dist = Math.hypot(vx, vy);
     if (dist > reach) continue;
 
-    // 일반 공격은 전방 140도 부채꼴, 검기 스킬은 360도 회전 베기
     if (!isSkill && dist > 0.35) {
       const dot = (vx * dirVec.dx + vy * dirVec.dy) / dist;
       if (dot < 0.15) continue;
@@ -720,9 +875,9 @@ function triggerRealDungeonAttack(isSkill = false) {
       continue;
     }
 
-    let dmg = randInt(derived.atkMin, derived.atkMax);
+    let dmg = Math.round(randInt(derived.atkMin, derived.atkMax) * atkMult);
     if (isSkill) dmg = Math.round(dmg * 1.65);
-    const isCrit = Math.random() * 100 < derived.critRate + (isSkill ? 12 : 0);
+    const isCrit = Math.random() * 100 < critRate + (isSkill ? 12 : 0);
     if (isCrit) dmg = Math.round(dmg * 1.5);
 
     m.hp -= dmg;
@@ -763,6 +918,25 @@ function handleRealDungeonMonsterKill(m, idx) {
 
   addRdFloat(m.x, m.y - 0.9, `+${m.exp}EXP +${goldGain}G`, '#69db7c');
 
+  // 투기장 방 전멸 보상 체크
+  const room = realDungeon.rooms[m.roomId];
+  if (room && room.type === 'ambush' && !room.ambushCleared) {
+    const aliveInRoom = realDungeon.monsters.some(other => other.roomId === room.id);
+    if (!aliveInRoom) {
+      room.ambushCleared = true;
+      realDungeon.chests.push({
+        x: room.cx + 0.5,
+        y: room.cy + 0.5,
+        opened: false,
+        gold: 90 * realDungeon.floor,
+        potion: 1,
+        bonusExp: 90 * realDungeon.floor,
+      });
+      addRdFloat(room.cx + 0.5, room.cy, '🏟️ 투기장 클리어! 보물 등장!', '#ffd43b');
+      showToast('🏟️ 투기장 방 전멸 보상 상자가 중앙에 나타났어요!');
+    }
+  }
+
   if (m.isBoss) {
     realDungeon.bossDefeated = true;
     realDungeon.stairsUnlocked = true;
@@ -789,6 +963,56 @@ function useRealDungeonPotion() {
   syncStatsPatch();
 }
 
+// ==================== 지하 상인 오버레이 ====================
+function openMerchantOverlay() {
+  realDungeon.merchantOpen = true;
+  realDungeon.input = { up: false, down: false, left: false, right: false };
+  const goldSpan = document.getElementById('rd-merchant-gold');
+  if (goldSpan) goldSpan.textContent = String(rpg.gold);
+  document.getElementById('rd-merchant-overlay')?.classList.remove('hidden');
+}
+
+function closeMerchantOverlay() {
+  realDungeon.merchantOpen = false;
+  realDungeon.merchantCooldown = 2.0;
+  document.getElementById('rd-merchant-overlay')?.classList.add('hidden');
+}
+
+function handleMerchantBuy(type) {
+  if (!realDungeon.active) return;
+  const d = computeDerivedStats(rpg);
+  if (type === 'potion') {
+    if (rpg.gold < 30) { showToast('골드가 부족해요! (30G 필요)'); return; }
+    rpg.gold -= 30;
+    rpg.inventory.potion += 1;
+    showToast('🧪 회복 포션 +1 구매 완료!');
+  } else if (type === 'sharpen') {
+    if (rpg.gold < 40) { showToast('골드가 부족해요! (40G 필요)'); return; }
+    rpg.gold -= 40;
+    realDungeon.buffs.atkBonusPct += 20;
+    showToast('🔥 검날 연마 완료! 던전 공격력 +20%!');
+  } else if (type === 'heal') {
+    if (rpg.gold < 50) { showToast('골드가 부족해요! (50G 필요)'); return; }
+    rpg.gold -= 50;
+    rpg.hp = d.maxHp;
+    rpg.mp = d.maxMp;
+    showToast('💖 HP/MP 100% 완전 회복!');
+  }
+  const goldSpan = document.getElementById('rd-merchant-gold');
+  if (goldSpan) goldSpan.textContent = String(rpg.gold);
+  updateRealDungeonHud();
+  syncStatsPatch();
+}
+
+// ==================== 가시 함정 주기 계산 ====================
+function getTrapState(trap) {
+  // 4.2초 주기: 0~2.3 안전(0), 2.3~3.0 경고(1), 3.0~4.2 가시 돌출(2)
+  const t = (realDungeon.animTime + trap.phaseOffset) % 4.2;
+  if (t < 2.3) return 0;
+  if (t < 3.0) return 1;
+  return 2;
+}
+
 // ==================== 메인 업데이트 루프 ====================
 function realDungeonLoop(ts) {
   if (!realDungeon.active) return;
@@ -810,9 +1034,12 @@ function updateRealDungeon(dt) {
   p.skillCooldown = Math.max(0, p.skillCooldown - dt);
   p.invulnTimer = Math.max(0, p.invulnTimer - dt);
   p.hitFlash = Math.max(0, p.hitFlash - dt);
+  realDungeon.merchantCooldown = Math.max(0, realDungeon.merchantCooldown - dt);
+
+  const paused = realDungeon.floorClearPromptOpen || realDungeon.merchantOpen;
 
   // 플레이어 이동
-  if (!realDungeon.floorClearPromptOpen) {
+  if (!paused) {
     let mx = 0;
     let my = 0;
     if (realDungeon.input.up) my -= 1;
@@ -835,21 +1062,22 @@ function updateRealDungeon(dt) {
       p.moving = true;
       p.walkPhase += dt * 11;
       revealAroundPlayer();
-      checkFloorInteractions();
     } else {
       p.moving = false;
     }
+
+    checkFloorInteractions();
   }
 
   // 몬스터 AI & 충돌 데미지
   const playerRoom = getRoomAt(Math.floor(p.x), Math.floor(p.y));
   const derived = computeDerivedStats(rpg);
+  const totalDef = derived.def + (realDungeon.buffs.defBonus || 0);
 
   for (const m of realDungeon.monsters) {
     m.hitFlash = Math.max(0, m.hitFlash - dt);
     m.attackCd = Math.max(0, m.attackCd - dt);
 
-    // 넉백 처리
     if (Math.abs(m.kbX) > 0.05 || Math.abs(m.kbY) > 0.05) {
       const kx = m.kbX * dt;
       const ky = m.kbY * dt;
@@ -867,7 +1095,7 @@ function updateRealDungeon(dt) {
       m.aggro = true;
     }
 
-    if (m.aggro && !realDungeon.floorClearPromptOpen) {
+    if (m.aggro && !paused) {
       if (dist > 0.72) {
         const vx = (dx / dist) * m.speed * dt;
         const vy = (dy / dist) * m.speed * dt;
@@ -881,7 +1109,7 @@ function updateRealDungeon(dt) {
 
         const mHit = calcHitChance(m.hit, derived.evade);
         if (Math.random() * 100 <= mHit) {
-          const dmg = Math.max(1, m.atk - derived.def + randInt(-2, 2));
+          const dmg = Math.max(1, m.atk - totalDef + randInt(-2, 2));
           rpg.hp = Math.max(0, rpg.hp - dmg);
           addRdFloat(p.x, p.y - 0.6, `-${dmg}`, '#ff6b6b');
           updateRealDungeonHud();
@@ -897,7 +1125,6 @@ function updateRealDungeon(dt) {
     }
   }
 
-  // 이펙트 수명 갱신
   for (let i = realDungeon.floats.length - 1; i >= 0; i--) {
     const f = realDungeon.floats[i];
     f.life -= dt;
@@ -912,8 +1139,9 @@ function updateRealDungeon(dt) {
 
 function checkFloorInteractions() {
   const p = realDungeon.player;
+  const d = computeDerivedStats(rpg);
 
-  // 보물 상자 열기
+  // 1. 보물 상자
   for (const c of realDungeon.chests) {
     if (c.opened) continue;
     if (Math.hypot(p.x - c.x, p.y - c.y) < 0.8) {
@@ -922,18 +1150,22 @@ function checkFloorInteractions() {
       rpg.inventory.potion += c.potion;
       realDungeon.loot.gold += c.gold;
       realDungeon.loot.potions += c.potion;
-      addRdFloat(c.x, c.y - 0.6, `💰+${c.gold}G 🧪+${c.potion}`, '#ffd43b');
+      if (c.bonusExp > 0) {
+        grantExp(c.bonusExp);
+        realDungeon.loot.exp += c.bonusExp;
+      }
+      const msg = `💰+${c.gold}G 🧪+${c.potion}` + (c.bonusExp > 0 ? ` +${c.bonusExp}EXP` : '');
+      addRdFloat(c.x, c.y - 0.6, msg, '#ffd43b');
       updateRealDungeonHud();
       syncStatsPatch();
     }
   }
 
-  // 치유의 샘
+  // 2. 치유의 샘
   for (const f of realDungeon.fountains) {
     if (f.used) continue;
     if (Math.hypot(p.x - f.x, p.y - f.y) < 0.85) {
       f.used = true;
-      const d = computeDerivedStats(rpg);
       const hpAdd = Math.round(d.maxHp * 0.45);
       const mpAdd = Math.round(d.maxMp * 0.5);
       rpg.hp = Math.min(d.maxHp, rpg.hp + hpAdd);
@@ -943,7 +1175,76 @@ function checkFloorInteractions() {
     }
   }
 
-  // 보스 방 계단 진입
+  // 3. 축복의 제단
+  for (const s of realDungeon.shrines) {
+    if (s.used) continue;
+    if (Math.hypot(p.x - s.x, p.y - s.y) < 0.85) {
+      s.used = true;
+      const roll = randInt(0, 2);
+      if (roll === 0) {
+        realDungeon.buffs.atkBonusPct += 25;
+        addRdFloat(s.x, s.y - 0.6, '🔥 축복: 공격력 +25%!', '#e879f9');
+        showToast('🔥 축복의 제단: 이 탐험 동안 공격력 +25%!');
+      } else if (roll === 1) {
+        realDungeon.buffs.critBonus += 15;
+        addRdFloat(s.x, s.y - 0.6, '💥 축복: 치명타 +15%!', '#fbbf24');
+        showToast('💥 축복의 제단: 이 탐험 동안 치명타율 +15%!');
+      } else {
+        realDungeon.buffs.defBonus += 4;
+        addRdFloat(s.x, s.y - 0.6, '🛡️ 축복: 방어력 +4!', '#74c0fc');
+        showToast('🛡️ 축복의 제단: 이 탐험 동안 방어력 +4!');
+      }
+      updateRealDungeonHud();
+    }
+  }
+
+  // 4. 고대 수련석
+  for (const m of realDungeon.monoliths) {
+    if (m.used) continue;
+    if (Math.hypot(p.x - m.x, p.y - m.y) < 0.85) {
+      m.used = true;
+      grantExp(m.expGain);
+      realDungeon.loot.exp += m.expGain;
+      rpg.mp = Math.min(d.maxMp, rpg.mp + 25);
+      addRdFloat(m.x, m.y - 0.6, `📜 +${m.expGain}EXP MP+25`, '#22d3ee');
+      showToast(`📜 고대 수련석의 검술을 깨우쳐 EXP +${m.expGain} 획득!`);
+      updateRealDungeonHud();
+      syncStatsPatch();
+    }
+  }
+
+  // 5. 지하 상인
+  if (realDungeon.merchantCooldown <= 0 && !realDungeon.merchantOpen) {
+    for (const npc of realDungeon.merchants) {
+      if (Math.hypot(p.x - npc.x, p.y - npc.y) < 0.9) {
+        openMerchantOverlay();
+        break;
+      }
+    }
+  }
+
+  // 6. 가시 함정 피격
+  if (p.invulnTimer <= 0) {
+    for (const tr of realDungeon.traps) {
+      if (getTrapState(tr) !== 2) continue;
+      if (Math.hypot(p.x - (tr.x + 0.5), p.y - (tr.y + 0.5)) < 0.45) {
+        const dmg = Math.max(4, Math.round(d.maxHp * 0.1));
+        rpg.hp = Math.max(0, rpg.hp - dmg);
+        p.invulnTimer = 0.85;
+        p.hitFlash = 0.25;
+        addRdFloat(p.x, p.y - 0.6, `가시 함정 -${dmg}!`, '#fb923c');
+        updateRealDungeonHud();
+        if (rpg.hp <= 0) {
+          rpg.hp = Math.max(1, Math.round(d.maxHp * 0.2));
+          exitRealDungeon('으악... 가시 함정에 당해 수련장으로 귀환했어요! 💧');
+          return;
+        }
+        break;
+      }
+    }
+  }
+
+  // 7. 보스 방 계단
   if (realDungeon.stairsUnlocked && realDungeon.stairsPos) {
     const sx = realDungeon.stairsPos.x + 0.5;
     const sy = realDungeon.stairsPos.y + 0.5;
@@ -969,7 +1270,6 @@ function renderTopDownViewport() {
   const p = realDungeon.player;
   const T = RD_TILE_PX;
 
-  // 카메라: 플레이어 중심
   const camX = Math.round(p.x * T - RD_VIEW_W / 2);
   const camY = Math.round(p.y * T - RD_VIEW_H / 2);
 
@@ -981,9 +1281,7 @@ function renderTopDownViewport() {
   const startTy = Math.max(0, Math.floor(camY / T) - 1);
   const endTy = Math.min(RD_MAP_H - 1, Math.ceil((camY + RD_VIEW_H) / T) + 1);
 
-  const bossRoom = realDungeon.rooms.find(r => r.type === 'boss');
-
-  // 1. 타일맵 그리기 (바람의 나라 2.5D 탑뷰 석재 벽 + 바닥 타일)
+  // 1. 타일맵
   for (let ty = startTy; ty <= endTy; ty++) {
     for (let tx = startTx; tx <= endTx; tx++) {
       const tile = realDungeon.grid[ty][tx];
@@ -999,34 +1297,35 @@ function renderTopDownViewport() {
         ctx.fillRect(sx, sy, T, T);
 
         if (showFace) {
-          // 앞면 석벽 (바람의 나라 입체감)
           ctx.fillStyle = theme.wallFace;
           ctx.fillRect(sx, sy + 8, T, T - 8);
           ctx.fillStyle = theme.wallTrim;
           ctx.fillRect(sx, sy + 8, T, 2);
-          // 벽돌 줄눈
           ctx.fillStyle = 'rgba(0,0,0,0.35)';
           ctx.fillRect(sx, sy + 16, T, 1);
           ctx.fillRect(sx + ((tx % 2) ? 10 : 4), sy + 10, 1, 6);
           ctx.fillRect(sx + ((tx % 2) ? 4 : 16), sy + 17, 1, 7);
         } else {
-          // 상단 돌 경계선
           ctx.fillStyle = 'rgba(255,255,255,0.04)';
           ctx.fillRect(sx + 1, sy + 1, T - 2, 1);
         }
         continue;
       }
 
-      // 바닥 / 통로 / 문 / 계단
-      const inBoss = bossRoom && tx >= bossRoom.x && tx < bossRoom.x + bossRoom.w && ty >= bossRoom.y && ty < bossRoom.y + bossRoom.h;
       if (tile === RD_TILE.CORRIDOR) {
         ctx.fillStyle = theme.corridor;
-      } else if (inBoss) {
-        ctx.fillStyle = (tx + ty) % 2 === 0 ? theme.bossFloor : theme.floorB;
       } else {
         ctx.fillStyle = (tx + ty) % 2 === 0 ? theme.floorA : theme.floorB;
       }
       ctx.fillRect(sx, sy, T, T);
+
+      // 특수 방 바닥 틴트
+      const room = getRoomAt(tx, ty);
+      const preset = room ? RD_ROOM_PRESETS[room.type] : null;
+      if (preset && preset.floorTint) {
+        ctx.fillStyle = preset.floorTint;
+        ctx.fillRect(sx, sy, T, T);
+      }
 
       // 석판 도트 디테일
       ctx.fillStyle = 'rgba(0,0,0,0.18)';
@@ -1047,7 +1346,7 @@ function renderTopDownViewport() {
         ctx.fillRect(sx + 6, sy + 6, T - 12, T - 12);
       }
 
-      // 다음 층 계단
+      // 계단
       if (tile === RD_TILE.STAIRS) {
         ctx.fillStyle = realDungeon.stairsUnlocked ? '#b45309' : '#374151';
         ctx.fillRect(sx + 2, sy + 2, T - 4, T - 4);
@@ -1058,7 +1357,6 @@ function renderTopDownViewport() {
           ctx.fillRect(sx + 4 + step * 2, sy + 4 + step * 4, T - 8 - step * 2, 3);
         }
         if (!realDungeon.stairsUnlocked) {
-          // 봉인 격자
           ctx.fillStyle = '#c084fc';
           ctx.fillRect(sx + 3, sy + 11, T - 6, 2);
         }
@@ -1066,21 +1364,44 @@ function renderTopDownViewport() {
     }
   }
 
-  // 2. 벽 횃불 & 불빛
+  // 2. 바닥 가시 함정 타일
+  for (const tr of realDungeon.traps) {
+    const sx = tr.x * T - camX;
+    const sy = tr.y * T - camY;
+    if (sx < -T || sx > RD_VIEW_W + T || sy < -T || sy > RD_VIEW_H + T) continue;
+    const st = getTrapState(tr);
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(sx + 3, sy + 3, T - 6, T - 6);
+    const holes = [[6, 6], [15, 6], [6, 15], [15, 15]];
+    holes.forEach(([hx, hy]) => {
+      if (st === 0) {
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(sx + hx, sy + hy, 3, 3);
+      } else if (st === 1) {
+        ctx.fillStyle = '#fb923c';
+        ctx.fillRect(sx + hx, sy + hy, 3, 3);
+      } else {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(sx + hx, sy + hy - 4, 3, 7);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(sx + hx + 1, sy + hy - 5, 1, 2);
+      }
+    });
+  }
+
+  // 3. 벽 횃불
   const flicker = Math.sin(realDungeon.animTime * 14) * 1.5;
   for (const t of realDungeon.torches) {
     const sx = t.x * T - camX + T / 2;
     const sy = t.y * T - camY + 15;
     if (sx < -40 || sx > RD_VIEW_W + 40 || sy < -40 || sy > RD_VIEW_H + 40) continue;
 
-    // 따뜻한 반경 빛
     const grad = ctx.createRadialGradient(sx, sy, 2, sx, sy, 34 + flicker);
-    grad.addColorStop(0, 'rgba(255, 190, 80, 0.32)');
+    grad.addColorStop(0, 'rgba(255, 190, 80, 0.30)');
     grad.addColorStop(1, 'rgba(255, 140, 40, 0)');
     ctx.fillStyle = grad;
     ctx.fillRect(sx - 38, sy - 38, 76, 76);
 
-    // 횃불 도트
     ctx.fillStyle = '#78350f';
     ctx.fillRect(sx - 2, sy, 4, 6);
     ctx.fillStyle = '#f97316';
@@ -1089,7 +1410,7 @@ function renderTopDownViewport() {
     ctx.fillRect(sx - 2, sy - 5 + (flicker > 0 ? -1 : 0), 4, 3);
   }
 
-  // 3. 보물 상자 & 치유의 샘
+  // 4. 특수 방 오브젝트 (보물 상자 / 치유의 샘 / 축복의 제단 / 수련석 / 상인)
   for (const c of realDungeon.chests) {
     const sx = Math.round(c.x * T - camX);
     const sy = Math.round(c.y * T - camY);
@@ -1115,7 +1436,56 @@ function renderTopDownViewport() {
     }
   }
 
-  // 4. Y-정렬 엔티티 (플레이어 + 몬스터)
+  for (const s of realDungeon.shrines) {
+    const sx = Math.round(s.x * T - camX);
+    const sy = Math.round(s.y * T - camY);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(sx - 8, sy - 2, 16, 10);
+    ctx.fillStyle = s.used ? '#334155' : '#9333ea';
+    ctx.fillRect(sx - 5, sy - 11, 10, 10);
+    if (!s.used) {
+      const pulse = Math.round(Math.sin(realDungeon.animTime * 5) * 1.5);
+      ctx.fillStyle = '#f0abfc';
+      ctx.fillRect(sx - 3, sy - 14 + pulse, 6, 4);
+    }
+  }
+
+  for (const m of realDungeon.monoliths) {
+    const sx = Math.round(m.x * T - camX);
+    const sy = Math.round(m.y * T - camY);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(sx - 6, sy - 12, 12, 18);
+    ctx.fillStyle = m.used ? '#475569' : '#22d3ee';
+    ctx.fillRect(sx - 2, sy - 9, 4, 10);
+    ctx.fillRect(sx - 4, sy - 5, 8, 2);
+  }
+
+  for (const npc of realDungeon.merchants) {
+    const sx = Math.round(npc.x * T - camX);
+    const sy = Math.round(npc.y * T - camY);
+    // 모닥불
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(sx - 14, sy + 1, 8, 4);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(sx - 13, sy - 4, 6, 6);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(sx - 12, sy - 5 + (flicker > 0 ? -1 : 0), 4, 3);
+    // 상인 NPC
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(sx - 5, sy + 5, 10, 4);
+    ctx.fillStyle = '#15803d';
+    ctx.fillRect(sx - 6, sy - 4, 12, 10);
+    ctx.fillStyle = '#166534';
+    ctx.fillRect(sx - 5, sy - 12, 10, 8);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(sx - 3, sy - 9, 6, 4);
+    ctx.fillStyle = '#4ade80';
+    ctx.font = 'bold 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('상인', sx, sy - 14);
+  }
+
+  // 5. Y-정렬 엔티티
   const drawList = [
     { y: p.y, type: 'player' },
     ...realDungeon.monsters.map(m => ({ y: m.y, type: 'monster', m })),
@@ -1129,7 +1499,7 @@ function renderTopDownViewport() {
     }
   }
 
-  // 5. 검기 베기 이펙트
+  // 6. 검기 베기 이펙트
   for (const s of realDungeon.slashes) {
     const sx = Math.round(s.x * T - camX);
     const sy = Math.round(s.y * T - camY);
@@ -1139,16 +1509,13 @@ function renderTopDownViewport() {
     ctx.strokeStyle = s.isSkill ? `rgba(116, 192, 252, ${alpha})` : `rgba(255, 255, 255, ${alpha})`;
     ctx.lineWidth = s.isSkill ? 4 : 3;
     ctx.beginPath();
-    if (s.isSkill) {
-      ctx.arc(0, 0, 26 + (1 - alpha) * 14, 0, Math.PI * 2);
-    } else {
-      ctx.arc(0, 0, 17, s.angle - 1.05, s.angle + 1.05);
-    }
+    if (s.isSkill) ctx.arc(0, 0, 26 + (1 - alpha) * 14, 0, Math.PI * 2);
+    else ctx.arc(0, 0, 17, s.angle - 1.05, s.angle + 1.05);
     ctx.stroke();
     ctx.restore();
   }
 
-  // 6. 데미지 / 보상 플로팅 텍스트
+  // 7. 플로팅 텍스트
   ctx.font = 'bold 10px monospace';
   ctx.textAlign = 'center';
   for (const f of realDungeon.floats) {
@@ -1160,7 +1527,7 @@ function renderTopDownViewport() {
     ctx.fillText(f.text, sx, sy);
   }
 
-  // 7. 미탐험 타일 어둡게 비네트 처리 (분위기 강화)
+  // 8. 분위기 비네트
   const vig = ctx.createRadialGradient(
     RD_VIEW_W / 2, RD_VIEW_H / 2, 55,
     RD_VIEW_W / 2, RD_VIEW_H / 2, 200
@@ -1176,29 +1543,24 @@ function drawTopDownPlayer(ctx, sx, sy) {
   const pal = RD_CLASS_PALETTE[currentPet?.appearance] || RD_CLASS_PALETTE.crimson;
   const bob = p.moving ? Math.round(Math.sin(p.walkPhase) * 1.5) : 0;
 
-  // 그림자
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.fillRect(sx - 6, sy + 5, 12, 4);
 
   const flash = p.hitFlash > 0;
 
-  // 망토
   ctx.fillStyle = flash ? '#ffffff' : pal.cape;
   ctx.fillRect(sx - 6, sy - 4 + bob, 12, 10);
 
-  // 갑옷/몸통
   ctx.fillStyle = flash ? '#ffffff' : pal.armor;
   ctx.fillRect(sx - 5, sy - 3 + bob, 10, 8);
   ctx.fillStyle = flash ? '#ffffff' : pal.trim;
   ctx.fillRect(sx - 5, sy + 1 + bob, 10, 2);
 
-  // 발 (걷기 애니메이션)
   const step = p.moving ? Math.round(Math.sin(p.walkPhase) * 2) : 0;
   ctx.fillStyle = '#1f2937';
   ctx.fillRect(sx - 4, sy + 5 + (step > 0 ? -1 : 0), 3, 3);
   ctx.fillRect(sx + 1, sy + 5 + (step < 0 ? -1 : 0), 3, 3);
 
-  // 머리 & 머리카락
   ctx.fillStyle = flash ? '#ffffff' : '#fde68a';
   ctx.fillRect(sx - 4, sy - 11 + bob, 8, 7);
   ctx.fillStyle = flash ? '#ffffff' : pal.hair;
@@ -1206,19 +1568,15 @@ function drawTopDownPlayer(ctx, sx, sy) {
   if (p.dir === 'up') {
     ctx.fillRect(sx - 5, sy - 10 + bob, 10, 5);
   } else {
-    // 눈
     ctx.fillStyle = '#111827';
-    if (p.dir === 'left') {
-      ctx.fillRect(sx - 3, sy - 8 + bob, 2, 2);
-    } else if (p.dir === 'right') {
-      ctx.fillRect(sx + 1, sy - 8 + bob, 2, 2);
-    } else {
+    if (p.dir === 'left') ctx.fillRect(sx - 3, sy - 8 + bob, 2, 2);
+    else if (p.dir === 'right') ctx.fillRect(sx + 1, sy - 8 + bob, 2, 2);
+    else {
       ctx.fillRect(sx - 3, sy - 8 + bob, 2, 2);
       ctx.fillRect(sx + 1, sy - 8 + bob, 2, 2);
     }
   }
 
-  // 검 (방향 & 공격 모션 반영)
   ctx.fillStyle = pal.blade;
   const swing = p.attackTimer > 0 ? 4 : 0;
   if (p.dir === 'right') ctx.fillRect(sx + 5, sy - 2 + bob, 7 + swing, 3);
@@ -1230,11 +1588,9 @@ function drawTopDownPlayer(ctx, sx, sy) {
 function drawTopDownMonster(ctx, m, sx, sy) {
   const scale = m.isBoss ? 1.45 : 1;
   const w = Math.round(14 * scale);
-  const h = Math.round(14 * scale);
   const bob = Math.round(Math.sin(realDungeon.animTime * 6 + m.x) * 1.2);
   const flash = m.hitFlash > 0;
 
-  // 그림자
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.fillRect(sx - w / 2, sy + Math.round(4 * scale), w, 4);
 
@@ -1278,7 +1634,6 @@ function drawTopDownMonster(ctx, m, sx, sy) {
       ctx.fillRect(sx + 5, sy - Math.round(14 * scale) + bob, 3, 5);
     }
   } else {
-    // imp / boss_minotaur
     ctx.fillStyle = flash ? '#ffffff' : (m.kind === 'boss_minotaur' ? '#7c2d12' : '#c92a2a');
     ctx.fillRect(sx - Math.round(6 * scale), sy - Math.round(11 * scale) + bob, Math.round(12 * scale), Math.round(15 * scale));
     ctx.fillStyle = '#fde68a';
@@ -1289,7 +1644,6 @@ function drawTopDownMonster(ctx, m, sx, sy) {
     ctx.fillRect(sx + 1, sy - Math.round(8 * scale) + bob, 2, 2);
   }
 
-  // HP 바
   const barW = m.isBoss ? 28 : 16;
   const barY = sy - Math.round(16 * scale) + bob;
   ctx.fillStyle = 'rgba(0,0,0,0.75)';
@@ -1312,7 +1666,6 @@ function renderDnDMinimap() {
   const offX = Math.floor((W - cell * RD_MAP_W) / 2);
   const offY = Math.floor((H - cell * RD_MAP_H) / 2);
 
-  // D&D 블루프린트/격자 배경
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(0, 0, W, H);
 
@@ -1325,7 +1678,6 @@ function renderDnDMinimap() {
     ctx.beginPath(); ctx.moveTo(offX, gy + 0.5); ctx.lineTo(offX + cell * RD_MAP_W, gy + 0.5); ctx.stroke();
   }
 
-  // 탐험된 통로 & 방 타일
   for (let y = 0; y < RD_MAP_H; y++) {
     for (let x = 0; x < RD_MAP_W; x++) {
       if (!realDungeon.explored[y][x]) continue;
@@ -1351,41 +1703,26 @@ function renderDnDMinimap() {
     }
   }
 
-  // 탐험된 4각형 룸 외곽선 강조 (D&D 룸 테두리)
+  // 탐험된 4각형 룸 외곽선 + D&D 기능 심볼 (S, B, $, +, ★, !, M, A, E)
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   for (const r of realDungeon.rooms) {
     if (!r.visited) continue;
+    const preset = RD_ROOM_PRESETS[r.type] || RD_ROOM_PRESETS.normal;
     const rx = offX + r.x * cell;
     const ry = offY + r.y * cell;
     const rw = r.w * cell;
     const rh = r.h * cell;
 
-    ctx.strokeStyle = r.type === 'boss'
-      ? '#f472b6'
-      : r.type === 'treasure'
-        ? '#fbbf24'
-        : r.type === 'fountain'
-          ? '#38bdf8'
-          : '#e2e8f0';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = preset.borderColor;
+    ctx.lineWidth = 1.6;
     ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
-  }
 
-  // 보물 상자 마커
-  for (const c of realDungeon.chests) {
-    if (c.opened) continue;
-    const tx = Math.floor(c.x), ty = Math.floor(c.y);
-    if (!realDungeon.explored[ty]?.[tx]) continue;
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(offX + c.x * cell - 2.5, offY + c.y * cell - 2.5, 5, 5);
-  }
-
-  // 치유의 샘 마커
-  for (const f of realDungeon.fountains) {
-    if (f.used) continue;
-    const tx = Math.floor(f.x), ty = Math.floor(f.y);
-    if (!realDungeon.explored[ty]?.[tx]) continue;
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(offX + f.x * cell - 2.5, offY + f.y * cell - 2.5, 5, 5);
+    if (preset.mapSymbol) {
+      ctx.fillStyle = preset.borderColor;
+      ctx.fillText(preset.mapSymbol, rx + rw / 2, ry + rh / 2);
+    }
   }
 
   // 계단 마커
@@ -1406,7 +1743,7 @@ function renderDnDMinimap() {
     ctx.fillRect(offX + m.x * cell - sz / 2, offY + m.y * cell - sz / 2, sz, sz);
   }
 
-  // 플레이어 현재 위치 (깜빡이는 시안/화이트 점)
+  // 플레이어 현재 위치
   const px = offX + realDungeon.player.x * cell;
   const py = offY + realDungeon.player.y * cell;
   ctx.fillStyle = Math.sin(realDungeon.animTime * 8) > 0 ? '#38bdf8' : '#ffffff';
@@ -1415,12 +1752,15 @@ function renderDnDMinimap() {
   ctx.lineWidth = 1;
   ctx.strokeRect(px - 3, py - 3, 6, 6);
 
-  // 탐험률 HUD 갱신
+  // 현재 방 이름 & 탐험률 HUD 갱신
   const visitedCount = realDungeon.rooms.filter(r => r.visited).length;
+  const curRoom = getRoomAt(Math.floor(realDungeon.player.x), Math.floor(realDungeon.player.y));
+  const curPreset = curRoom ? RD_ROOM_PRESETS[curRoom.type] : null;
+  const curLabel = curPreset ? `${curPreset.icon} ${curPreset.label}` : '🪨 통로';
   const mapInfo = document.getElementById('rd-map-status');
   if (mapInfo) {
-    mapInfo.textContent = `방 ${visitedCount}/${realDungeon.rooms.length} · ` +
-      (realDungeon.bossDefeated ? '✅ 계단 개방' : '💀 보스 탐색 중');
+    mapInfo.textContent = `${curLabel} · 방 ${visitedCount}/${realDungeon.rooms.length} · ` +
+      (realDungeon.bossDefeated ? '✅ 계단 개방' : '💀 보스 탐색');
   }
 }
 
@@ -1444,6 +1784,17 @@ function updateRealDungeonHud() {
   if (potCount) potCount.textContent = String(rpg.inventory.potion);
   const goldEl = document.getElementById('rd-gold-val');
   if (goldEl) goldEl.textContent = String(rpg.gold);
+
+  // 축복/연마 버프 뱃지 표시
+  const buffRow = document.getElementById('rd-buff-row');
+  if (buffRow) {
+    const tags = [];
+    if (realDungeon.buffs.atkBonusPct > 0) tags.push(`⚔️+${realDungeon.buffs.atkBonusPct}%`);
+    if (realDungeon.buffs.critBonus > 0) tags.push(`💥+${realDungeon.buffs.critBonus}%`);
+    if (realDungeon.buffs.defBonus > 0) tags.push(`🛡️+${realDungeon.buffs.defBonus}`);
+    buffRow.innerHTML = tags.map(t => `<span class="rd-buff-pill">${t}</span>`).join('');
+    buffRow.classList.toggle('hidden', tags.length === 0);
+  }
 }
 
 function bindRealDungeonControlsOnce() {
@@ -1496,9 +1847,17 @@ function bindRealDungeonControlsOnce() {
     startRealDungeon(realDungeon.floor + 1, true);
   });
 
-  // 키보드 지원 (WASD / 방향키 / Space·Z 공격 / X 검기 / C 포션)
+  // 지하 상인 버튼 바인딩
+  document.getElementById('rd-buy-potion')?.addEventListener('click', () => handleMerchantBuy('potion'));
+  document.getElementById('rd-buy-sharpen')?.addEventListener('click', () => handleMerchantBuy('sharpen'));
+  document.getElementById('rd-buy-heal')?.addEventListener('click', () => handleMerchantBuy('heal'));
+  document.getElementById('rd-close-merchant')?.addEventListener('click', () => closeMerchantOverlay());
+
+  // 키보드 지원
   window.addEventListener('keydown', e => {
     if (!realDungeon.active) return;
+    if (e.key === 'Escape' && realDungeon.merchantOpen) { closeMerchantOverlay(); return; }
+    if (realDungeon.merchantOpen) return;
     if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { e.preventDefault(); realDungeon.input.up = true; }
     if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { e.preventDefault(); realDungeon.input.down = true; }
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); realDungeon.input.left = true; }
